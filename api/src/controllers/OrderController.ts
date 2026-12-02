@@ -8,7 +8,7 @@ export class OrderController {
   constructor(
     private orderService = new OrderService(),
     private promotionsService = new PromotionsService()
-  ) {}
+  ) { }
 
   checkout = async (req: Request, res: Response, next: NextFunction) => {
     try {
@@ -110,11 +110,11 @@ export class OrderController {
           totalDiscount: pricing.totalDiscount,
           coupon: pricing.coupon
             ? {
-                code: pricing.coupon.code,
-                type: pricing.coupon.type,
-                discountAmount: pricing.coupon.amount,
-                description: pricing.coupon.description,
-              }
+              code: pricing.coupon.code,
+              type: pricing.coupon.type,
+              discountAmount: pricing.coupon.amount,
+              description: pricing.coupon.description,
+            }
             : null,
         },
       });
@@ -159,7 +159,6 @@ export class OrderController {
               },
             },
           },
-          address: true,
           statusEvents: { orderBy: { createdAt: 'asc' } },
         },
       });
