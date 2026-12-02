@@ -318,29 +318,48 @@ export function OrderDetailClient({ orderNumber }: { orderNumber: string }) {
               </tr>
             </thead>
             <tbody>
-              {order.items.map((item) => (
-                <tr key={item.id} className="border-t border-brand-line">
-                  <td className="px-3 py-2">
-                    {item.productSlug ? (
-                      <Link
-                        href={`/products/${item.productSlug}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="font-semibold text-brand-ink hover:underline"
-                      >
-                        {item.name}
-                      </Link>
-                    ) : (
-                      <span className="font-semibold text-brand-ink">{item.name}</span>
-                    )}
-                  </td>
-                  <td className="px-3 py-2">{item.quantity}</td>
-                  <td className="px-3 py-2">{money(item.price, order.currency)}</td>
-                  <td className="px-3 py-2 font-semibold">
-                    {money(item.lineTotal, order.currency)}
-                  </td>
-                </tr>
-              ))}
+              {order.items.map((item) => {
+                const parenMatch = item.name.match(/^(.+?)\s*\((.+)\)$/);
+                const baseName = parenMatch ? parenMatch[1].trim() : item.name;
+                const inner = parenMatch ? parenMatch[2].trim() : null;
+                const dashIdx = inner ? inner.indexOf(' — ') : -1;
+                const kitSize = inner ? (dashIdx === -1 ? inner : inner.slice(0, dashIdx).trim()) : null;
+                const characters = inner && dashIdx !== -1 ? inner.slice(dashIdx + 3).trim() : null;
+
+                return (
+                  <tr key={item.id} className="border-t border-brand-line">
+                    <td className="px-3 py-2">
+                      {item.productSlug ? (
+                        <Link
+                          href={`/products/${item.productSlug}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="font-semibold text-brand-ink hover:underline"
+                        >
+                          {baseName}
+                        </Link>
+                      ) : (
+                        <span className="font-semibold text-brand-ink">{baseName}</span>
+                      )}
+                      {kitSize && (
+                        <div className="text-[0.78rem] font-medium text-brand-indigo">
+                          {kitSize}
+                        </div>
+                      )}
+                      {characters && (
+                        <div className="text-[0.75rem] text-brand-ink-soft">
+                          {characters}
+                        </div>
+                      )}
+                    </td>
+                    <td className="px-3 py-2">{item.quantity}</td>
+                    <td className="px-3 py-2">{money(item.price, order.currency)}</td>
+                    <td className="px-3 py-2 font-semibold">
+                      {money(item.lineTotal, order.currency)}
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
