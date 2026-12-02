@@ -88,7 +88,6 @@ export class OrderController {
         body.couponCode ?? null
       );
 
-      // Mirrors OrderService.checkout so the storefront shows what will be charged.
       const subtotalAfterDiscount = Math.max(0, pricing.subtotal - pricing.totalDiscount);
       const productShippingCosts = lines
         .map((l) => byId.get(l.productId)?.shippingCost)
@@ -125,20 +124,7 @@ export class OrderController {
 
   list = async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const userId = req.user!.id;
-      const orders = await prisma.order.findMany({
-        where: { userId },
-        orderBy: { createdAt: 'desc' },
-        include: {
-          items: {
-            include: {
-              product: {
-                select: { id: true, name: true, slug: true },
-              },
-            },
-          },
-        },
-      });
+      const orders = await this.orderService.listForUser(req.user!);
       res.json({ data: orders });
     } catch (error) {
       next(error);
@@ -147,25 +133,8 @@ export class OrderController {
 
   getByNumber = async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const userId = req.user!.id;
       const { orderNumber } = req.params;
-      const order = await prisma.order.findFirst({
-        where: { orderNumber, userId },
-        include: {
-          items: {
-            include: {
-              product: {
-                select: { id: true, name: true, slug: true },
-              },
-            },
-          },
-          statusEvents: { orderBy: { createdAt: 'asc' } },
-        },
-      });
-      if (!order) {
-        res.status(404).json({ error: 'Order not found' });
-        return;
-      }
+      const order = await this.orderService.getForUserByNumber(req.user!, orderNumber);
       res.json({ data: order });
     } catch (error) {
       next(error);
