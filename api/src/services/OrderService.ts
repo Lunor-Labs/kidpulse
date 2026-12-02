@@ -507,6 +507,7 @@ export class OrderService {
         country: row.shipCountry,
       },
       notes: row.notes,
+      trackingNumber: row.trackingNumber ?? null,
       items: row.items.map((item) => ({
         id: item.id,
         productId: item.productId,

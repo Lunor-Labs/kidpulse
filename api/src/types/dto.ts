@@ -180,6 +180,7 @@ export interface OrderDto {
     country: string;
   };
   notes: string | null;
+  trackingNumber: string | null;
   items: OrderItemDto[];
   createdAt: string;
   updatedAt: string;

@@ -76,6 +76,7 @@ export interface AdminOrderDetailDto {
   couponCode: string | null;
   ship: AdminOrderShippingDto;
   notes: string | null;
+  trackingNumber: string | null;
   items: AdminOrderItemDto[];
   payments: AdminOrderPaymentDto[];
   statusEvents: AdminOrderStatusEventDto[];

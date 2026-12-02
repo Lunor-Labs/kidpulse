@@ -311,6 +311,7 @@ export interface AdminOrderDetail {
   couponCode: string | null;
   ship: AdminOrderShipping;
   notes: string | null;
+  trackingNumber: string | null;
   items: AdminOrderItem[];
   payments: AdminOrderPayment[];
   statusEvents: AdminOrderStatusEvent[];

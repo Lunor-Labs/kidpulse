@@ -194,6 +194,11 @@ export const orderShippingUpdateSchema = z.object({
 });
 export type OrderShippingUpdateInput = z.infer<typeof orderShippingUpdateSchema>;
 
+export const orderTrackingUpdateSchema = z.object({
+  trackingNumber: z.string().trim().max(100).nullable().optional(),
+});
+export type OrderTrackingUpdateInput = z.infer<typeof orderTrackingUpdateSchema>;
+
 export const bankPaymentActionSchema = z.object({
   note: z.string().trim().max(500).nullable().optional(),
 });

@@ -204,7 +204,6 @@ export class AdminOrderService {
       if (patch[key] !== undefined) data[key] = patch[key];
     }
     if (Object.keys(data).length === 0) return this.getByNumber(row.orderNumber);
-
     await prisma.$transaction([
       prisma.order.update({ where: { id }, data }),
       prisma.orderStatusEvent.create({
@@ -215,6 +214,33 @@ export class AdminOrderService {
           actorType: 'ADMIN',
           actorId: actor.id,
           note: 'Shipping details updated',
+        },
+      }),
+    ]);
+    return this.getByNumber(row.orderNumber);
+  }
+
+  async updateTracking(
+    id: string,
+    trackingNumber: string | null,
+    actor: AuthUser
+  ): Promise<AdminOrderDetailDto> {
+    const row = await this.loadOrThrow(id);
+    await prisma.$transaction([
+      prisma.order.update({
+        where: { id },
+        data: { trackingNumber: trackingNumber?.trim() || null },
+      }),
+      prisma.orderStatusEvent.create({
+        data: {
+          orderId: id,
+          fromStatus: row.status,
+          toStatus: row.status,
+          actorType: 'ADMIN',
+          actorId: actor.id,
+          note: trackingNumber
+            ? `Tracking number set: ${trackingNumber.trim()}`
+            : 'Tracking number removed',
         },
       }),
     ]);
@@ -352,6 +378,7 @@ export class AdminOrderService {
     shipPostalCode: string | null;
     shipCountry: string;
     notes: string | null;
+    trackingNumber: string | null;
     createdAt: Date;
     updatedAt: Date;
     items: Array<{
@@ -428,6 +455,7 @@ export class AdminOrderService {
         country: row.shipCountry,
       },
       notes: row.notes,
+      trackingNumber: row.trackingNumber ?? null,
       items: row.items.map((item) => ({
         id: item.id,
         productId: item.productId,

@@ -6,8 +6,8 @@ import type {
   BankPaymentActionInput,
   OrderShippingUpdateInput,
   OrderStatusUpdateInput,
+  OrderTrackingUpdateInput,
 } from '../types/adminSchemas';
-
 export class AdminOrderController {
   constructor(
     private orderService = new AdminOrderService(),
@@ -111,6 +111,21 @@ export class AdminOrderController {
         `inline; filename="packing-slip-${order.orderNumber}.pdf"`
       );
       this.invoiceService.streamPackingSlip(order, res);
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  updateTracking = async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      if (!req.user) throw new AppError('Authentication required', 401);
+      const body = res.locals.body as OrderTrackingUpdateInput;
+      const row = await this.orderService.updateTracking(
+        req.params.id,
+        body.trackingNumber ?? null,
+        req.user
+      );
+      res.json({ data: row });
     } catch (error) {
       next(error);
     }

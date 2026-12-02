@@ -141,17 +141,18 @@ export const adminApi = {
   ) => apiClient.put<AdminOrderDetail>(`/api/v1/admin/orders/${id}/status`, body, token),
   updateOrderShipping: (id: string, body: AdminOrderShippingUpdate, token: string | null) =>
     apiClient.put<AdminOrderDetail>(`/api/v1/admin/orders/${id}/shipping`, body, token),
+  updateOrderTracking: (
+    id: string,
+    body: { trackingNumber: string | null },
+    token: string | null
+  ) => apiClient.put<AdminOrderDetail>(`/api/v1/admin/orders/${id}/tracking`, body, token),
   confirmBankPayment: (id: string, token: string | null) =>
     apiClient.post<AdminOrderDetail>(
       `/api/v1/admin/orders/${id}/payments/bank-confirm`,
       {},
       token
     ),
-  cancelBankPayment: (
-    id: string,
-    body: { note?: string | null },
-    token: string | null
-  ) =>
+  cancelBankPayment: (id: string, body: { note?: string | null }, token: string | null) =>
     apiClient.post<AdminOrderDetail>(
       `/api/v1/admin/orders/${id}/payments/bank-cancel`,
       body,
@@ -199,11 +200,7 @@ export const adminApi = {
     apiClient.get<AdminSpendThreshold[]>('/api/v1/admin/discounts/spend', token),
   createSpendDiscount: (body: SpendThresholdFormValues, token: string | null) =>
     apiClient.post<AdminSpendThreshold>('/api/v1/admin/discounts/spend', body, token),
-  updateSpendDiscount: (
-    id: string,
-    body: SpendThresholdFormValues,
-    token: string | null
-  ) =>
+  updateSpendDiscount: (id: string, body: SpendThresholdFormValues, token: string | null) =>
     apiClient.put<AdminSpendThreshold>(`/api/v1/admin/discounts/spend/${id}`, body, token),
   deleteSpendDiscount: (id: string, token: string | null) =>
     apiClient.delete<void>(`/api/v1/admin/discounts/spend/${id}`, token),
@@ -233,10 +230,7 @@ export const adminApi = {
       token
     ),
 
-  getSalesReport: (
-    filters: { from?: string; to?: string },
-    token: string | null
-  ) =>
+  getSalesReport: (filters: { from?: string; to?: string }, token: string | null) =>
     apiClient.get<SalesReport>(
       `/api/v1/admin/analytics/sales${buildRangeQs(filters)}`,
       token
@@ -255,10 +249,7 @@ export const adminApi = {
       `/api/v1/admin/analytics/bestsellers${buildRangeQs(filters)}`,
       token
     ),
-  getCustomerActivity: (
-    filters: { from?: string; to?: string },
-    token: string | null
-  ) =>
+  getCustomerActivity: (filters: { from?: string; to?: string }, token: string | null) =>
     apiClient.get<CustomerActivityReport>(
       `/api/v1/admin/analytics/customers${buildRangeQs(filters)}`,
       token
@@ -324,10 +315,7 @@ export async function fileToBase64(file: File): Promise<string> {
   let binary = '';
   const chunk = 0x8000;
   for (let i = 0; i < bytes.length; i += chunk) {
-    binary += String.fromCharCode.apply(
-      null,
-      Array.from(bytes.subarray(i, i + chunk))
-    );
+    binary += String.fromCharCode.apply(null, Array.from(bytes.subarray(i, i + chunk)));
   }
   return btoa(binary);
 }

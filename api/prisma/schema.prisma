@@ -238,6 +238,7 @@ model Order {
   shipPostalCode   String?
   shipCountry      String              @default("Sri Lanka")
   notes            String?
+  trackingNumber   String?
   items            OrderItem[]
   payments         Payment[]
   statusEvents     OrderStatusEvent[]

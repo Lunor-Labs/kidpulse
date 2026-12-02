@@ -325,10 +325,11 @@ export function OrderDetailClient({ orderNumber }: { orderNumber: string }) {
                 const dashIdx = inner ? inner.indexOf(' — ') : -1;
                 const kitSize = inner ? (dashIdx === -1 ? inner : inner.slice(0, dashIdx).trim()) : null;
                 const characters = inner && dashIdx !== -1 ? inner.slice(dashIdx + 3).trim() : null;
+                const charList = characters ? characters.split(', ') : [];
 
                 return (
                   <tr key={item.id} className="border-t border-brand-line">
-                    <td className="px-3 py-2">
+                    <td className="px-3 py-3">
                       {item.productSlug ? (
                         <Link
                           href={`/products/${item.productSlug}`}
@@ -342,19 +343,26 @@ export function OrderDetailClient({ orderNumber }: { orderNumber: string }) {
                         <span className="font-semibold text-brand-ink">{baseName}</span>
                       )}
                       {kitSize && (
-                        <div className="text-[0.78rem] font-medium text-brand-indigo">
+                        <span className="ml-2 inline-block rounded-full bg-brand-indigo/10 px-2 py-0.5 text-[0.72rem] font-semibold text-brand-indigo">
                           {kitSize}
-                        </div>
+                        </span>
                       )}
-                      {characters && (
-                        <div className="text-[0.75rem] text-brand-ink-soft">
-                          {characters}
+                      {charList.length > 0 && (
+                        <div className="mt-1.5 flex flex-wrap gap-1.5">
+                          {charList.map((char) => (
+                            <span
+                              key={char}
+                              className="inline-block rounded-full border border-brand-line bg-brand-cream/60 px-2 py-0.5 text-[0.72rem] text-brand-ink-soft"
+                            >
+                              {char}
+                            </span>
+                          ))}
                         </div>
                       )}
                     </td>
-                    <td className="px-3 py-2">{item.quantity}</td>
-                    <td className="px-3 py-2">{money(item.price, order.currency)}</td>
-                    <td className="px-3 py-2 font-semibold">
+                    <td className="px-3 py-3">{item.quantity}</td>
+                    <td className="px-3 py-3">{money(item.price, order.currency)}</td>
+                    <td className="px-3 py-3 font-semibold">
                       {money(item.lineTotal, order.currency)}
                     </td>
                   </tr>
@@ -371,7 +379,12 @@ export function OrderDetailClient({ orderNumber }: { orderNumber: string }) {
         busy={busy === 'shipping'}
       />
 
-      {/* ── Order Notes ── */}
+      <TrackingSection
+        order={order}
+        token={token}
+        onUpdate={setOrder}
+      />
+
       {order.notes && (
         <AccountCard title="Order notes">
           <p className="rounded-[10px] border border-brand-line bg-brand-cream/30 px-4 py-3 text-[0.9rem] text-brand-ink">
@@ -437,6 +450,7 @@ export function OrderDetailClient({ orderNumber }: { orderNumber: string }) {
     </div>
   );
 }
+
 
 function ShippingSection({
   order,
@@ -578,6 +592,7 @@ function ShippingSection({
   );
 }
 
+
 function ShipField({
   label,
   value,
@@ -596,5 +611,110 @@ function ShipField({
         onChange={(e) => onChange(e.target.value)}
       />
     </label>
+  );
+}
+
+
+function TrackingSection({
+  order,
+  token,
+  onUpdate,
+}: {
+  order: AdminOrderDetail;
+  token: string | null;
+  onUpdate: (updated: AdminOrderDetail) => void;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [value, setValue] = useState(order.trackingNumber ?? '');
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    setValue(order.trackingNumber ?? '');
+  }, [order.trackingNumber]);
+
+  async function handleSave() {
+    setBusy(true);
+    try {
+      const res = await adminApi.updateOrderTracking(
+        order.id,
+        { trackingNumber: value.trim() || null },
+        token
+      );
+      onUpdate(res);
+      setEditing(false);
+      toast.success('Tracking number saved');
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Failed to save tracking number');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <AccountCard
+      title="Delivery tracking"
+      actions={
+        !editing ? (
+          <button
+            type="button"
+            onClick={() => setEditing(true)}
+            className="rounded-full border border-brand-line px-4 py-2 text-[0.84rem] font-semibold text-brand-ink hover:bg-brand-cream"
+          >
+            {order.trackingNumber ? 'Edit' : 'Add tracking'}
+          </button>
+        ) : null
+      }
+    >
+      {!editing ? (
+        order.trackingNumber ? (
+          <div className="flex items-center gap-4">
+            <div>
+              <div className="text-[0.78rem] text-brand-ink-soft">Koombio tracking number</div>
+              <div className="mt-0.5 font-mono text-[1rem] font-semibold text-brand-ink">
+                {order.trackingNumber}
+              </div>
+            </div>
+            <a
+              href={`https://koombio.com/track?ref=${order.trackingNumber}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="ml-auto rounded-full bg-brand-indigo px-4 py-2 text-[0.82rem] font-semibold text-white hover:bg-brand-indigo/90"
+            >
+              Track →
+            </a>
+          </div>
+        ) : (
+          <p className="text-[0.9rem] text-brand-ink-soft">No tracking number added yet.</p>
+        )
+      ) : (
+        <div className="flex gap-2">
+          <input
+            type="text"
+            value={value}
+            onChange={(e) => setValue(e.target.value)}
+            placeholder="e.g. KB123456789"
+            className="flex-1 rounded-[10px] border border-brand-line px-3 py-2 text-[0.9rem] outline-none focus:border-brand-indigo focus:ring-2 focus:ring-brand-indigo/20"
+          />
+          <button
+            type="button"
+            disabled={busy}
+            onClick={handleSave}
+            className="rounded-full bg-brand-indigo px-4 py-2 text-[0.86rem] font-semibold text-white hover:bg-brand-indigo/90 disabled:opacity-60"
+          >
+            {busy ? 'Saving…' : 'Save'}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setValue(order.trackingNumber ?? '');
+              setEditing(false);
+            }}
+            className="rounded-full border border-brand-line px-4 py-2 text-[0.86rem] font-semibold text-brand-ink hover:bg-brand-cream"
+          >
+            Cancel
+          </button>
+        </div>
+      )}
+    </AccountCard>
   );
 }

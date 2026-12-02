@@ -185,14 +185,15 @@ export class EmailService {
   }
 
   async sendOrderConfirmation(to: string, ctx: OrderEmailContext): Promise<void> {
-    const link = `${ctx.webBaseUrl}/checkout/success/${ctx.orderNumber}`;
+    const link = `${ctx.webBaseUrl}/account/orders/${ctx.orderNumber}`;
     const html = baseLayout(
       `Order ${ctx.orderNumber}`,
       `<p>Hi ${escapeHtml(ctx.customerName)},</p>
        <p>Thanks for your order — <strong>${escapeHtml(ctx.orderNumber)}</strong>. Here's a copy for your records.</p>
        ${itemsTable(ctx)}
        ${shipBlock(ctx)}
-       <p style="margin-top:20px"><a href="${link}" style="display:inline-block;background:#3f3d81;color:white;padding:10px 18px;border-radius:10px;text-decoration:none">View order</a></p>`
+       <p style="margin-top:20px"><a href="${link}" style="display:inline-block;background:#3f3d81;color:white;padding:10px 18px;border-radius:10px;text-decoration:none">View your order</a></p>
+       <p style="font-size:12px;color:#8b8899">You'll need to sign in to your KidPulse account to view order details. If you placed this order as a guest, check for a separate email to set your password first.</p>`
     );
     await this.send(to, `Order confirmation — ${ctx.orderNumber}`, html);
   }

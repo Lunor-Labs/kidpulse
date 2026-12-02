@@ -178,6 +178,7 @@ export interface Order {
   couponCode: string | null;
   ship: OrderShipping;
   notes: string | null;
+  trackingNumber: string | null;
   items: OrderItem[];
   createdAt: string;
   updatedAt: string;
