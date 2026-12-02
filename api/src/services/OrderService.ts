@@ -505,6 +505,7 @@ export class OrderService {
         price: Number(item.price),
         quantity: item.quantity,
         lineTotal: Number(item.lineTotal),
+        stageOptionIds: item.stageOptionIds ?? [],
       })),
       createdAt: row.createdAt.toISOString(),
       updatedAt: row.updatedAt.toISOString(),

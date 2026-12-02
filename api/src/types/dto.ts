@@ -152,6 +152,7 @@ export interface OrderItemDto {
   price: number;
   quantity: number;
   lineTotal: number;
+  stageOptionIds: string[];
 }
 
 export interface OrderDto {
