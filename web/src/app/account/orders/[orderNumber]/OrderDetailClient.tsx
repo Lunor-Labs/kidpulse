@@ -36,6 +36,30 @@ const PAYMENT_LABELS: Record<string, string> = {
   PAYHERE: 'Card (PayHere)',
 };
 
+/** Parses "Product Name (Kit Size — Char ×1, Char ×2)" into its parts. */
+function parseItemName(name: string): {
+  baseName: string;
+  kitSize: string | null;
+  characters: string | null;
+} {
+  const parenMatch = name.match(/^(.+?)\s*\((.+)\)$/);
+  if (!parenMatch) return { baseName: name, kitSize: null, characters: null };
+
+  const baseName = parenMatch[1].trim();
+  const inner = parenMatch[2].trim();
+  const dashIdx = inner.indexOf(' — ');
+
+  if (dashIdx === -1) {
+    return { baseName, kitSize: inner, characters: null };
+  }
+
+  return {
+    baseName,
+    kitSize: inner.slice(0, dashIdx).trim(),
+    characters: inner.slice(dashIdx + 3).trim(),
+  };
+}
+
 export function OrderDetailClient({ orderNumber }: { orderNumber: string }) {
   const token = useAuthStore((s) => s.accessToken);
   const hydrated = useAuthStore((s) => s.hydrated);
@@ -87,39 +111,59 @@ export function OrderDetailClient({ orderNumber }: { orderNumber: string }) {
       <div className="rounded-[14px] border border-brand-line bg-white p-4">
         <h3 className="mb-3 font-semibold text-brand-ink">Items</h3>
         <ul className="space-y-3">
-          {order.items.map((item) => (
-            <li key={item.id} className="flex items-center gap-3">
-              <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-[8px] bg-brand-cream/40">
-                {item.imageUrl && (
-                  <Image
-                    src={item.imageUrl}
-                    alt={item.name}
-                    fill
-                    sizes="56px"
-                    className="object-cover"
-                  />
-                )}
-              </div>
-              <div className="min-w-0 flex-1">
-                {item.productSlug ? (
-                  <Link
-                    href={`/products/${item.productSlug}`}
-                    className="truncate text-[0.9rem] font-semibold text-brand-ink hover:underline"
-                  >
-                    {item.name}
-                  </Link>
-                ) : (
-                  <span className="truncate text-[0.9rem] font-semibold text-brand-ink">
-                    {item.name}
-                  </span>
-                )}
-                <div className="text-[0.78rem] text-brand-ink-soft">
-                  {formatLKR(item.price)} × {item.quantity}
+          {order.items.map((item) => {
+            const { baseName, kitSize, characters } = parseItemName(item.name);
+            const isMultiStage = !!(kitSize || characters);
+
+            return (
+              <li key={item.id} className="flex items-center gap-3">
+                <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-[8px] bg-brand-cream/40">
+                  {item.imageUrl && (
+                    <Image
+                      src={item.imageUrl}
+                      alt={baseName}
+                      fill
+                      sizes="56px"
+                      className="object-cover"
+                    />
+                  )}
                 </div>
-              </div>
-              <div className="text-[0.9rem] font-semibold">{formatLKR(item.lineTotal)}</div>
-            </li>
-          ))}
+                <div className="min-w-0 flex-1">
+                  {item.productSlug ? (
+                    <Link
+                      href={`/products/${item.productSlug}`}
+                      className="truncate text-[0.9rem] font-semibold text-brand-ink hover:underline"
+                    >
+                      {baseName}
+                    </Link>
+                  ) : (
+                    <span className="truncate text-[0.9rem] font-semibold text-brand-ink">
+                      {baseName}
+                    </span>
+                  )}
+
+                  {/* Kit size (e.g. "3 Character Kit") */}
+                  {kitSize && (
+                    <div className="text-[0.78rem] font-medium text-brand-indigo">
+                      {kitSize}
+                    </div>
+                  )}
+
+                  {/* Character selections (e.g. "Lion ×1, Elephant ×2") */}
+                  {characters && (
+                    <div className="text-[0.75rem] text-brand-ink-soft">
+                      {characters}
+                    </div>
+                  )}
+
+                  <div className={`text-[0.78rem] text-brand-ink-soft ${isMultiStage ? '' : 'mt-0.5'}`}>
+                    {formatLKR(item.price)} × {item.quantity}
+                  </div>
+                </div>
+                <div className="text-[0.9rem] font-semibold">{formatLKR(item.lineTotal)}</div>
+              </li>
+            );
+          })}
         </ul>
       </div>
 
