@@ -298,7 +298,19 @@ export class OrderService {
       }
 
       const availableStock = variant ? variant.stockQuantity : product.stockQuantity;
-      const displayName = variant ? `${product.name} (${variant.label})` : product.name;
+            const stageLabel = stage1Option
+        ? stageSelections && stageSelections.length > 0
+          ? `${stage1Option.label} — ${stageSelections.map((s) => {
+              const opt = stageOptionsMap.get(s.optionId);
+              return opt ? `${opt.label} ×${s.quantity}` : '';
+            }).filter(Boolean).join(', ')}`
+          : stage1Option.label
+        : null;
+      const displayName = variant
+        ? `${product.name} (${variant.label})`
+        : stageLabel
+        ? `${product.name} (${stageLabel})`
+        : product.name;
       if (!stageSelections?.length && availableStock < input.quantity) {
         throw new AppError(`Only ${availableStock} left of "${displayName}"`, 400);
       }
