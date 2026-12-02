@@ -28,6 +28,7 @@ import {
   momentsGalleryItemSchema,
   orderShippingUpdateSchema,
   orderStatusUpdateSchema,
+  orderTrackingUpdateSchema,
   productBannerUpsertSchema,
   productUpsertSchema,
   quantityDiscountUpsertSchema,
@@ -109,6 +110,11 @@ adminRouter.put(
   '/orders/:id/shipping',
   validateBody(orderShippingUpdateSchema),
   orders.updateShipping
+);
+adminRouter.put(
+  '/orders/:id/tracking',
+  validateBody(orderTrackingUpdateSchema),
+  orders.updateTracking
 );
 adminRouter.post('/orders/:id/payments/bank-confirm', orders.bankConfirm);
 adminRouter.post(

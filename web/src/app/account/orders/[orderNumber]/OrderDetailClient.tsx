@@ -206,7 +206,28 @@ export function OrderDetailClient({ orderNumber }: { orderNumber: string }) {
           </dl>
         </div>
       </div>
-
+      
+              {order.trackingNumber && (
+          <div className="rounded-[14px] border border-brand-line bg-white p-4">
+            <h3 className="mb-2 font-semibold text-brand-ink">Delivery tracking</h3>
+            <div className="flex items-center justify-between">
+              <div>
+                <div className="text-[0.78rem] text-brand-ink-soft">Koombio tracking number</div>
+                <div className="mt-0.5 font-mono text-[0.95rem] font-semibold text-brand-ink">
+                  {order.trackingNumber}
+                </div>
+              </div>
+              <a
+                href={`https://koombio.com/track?ref=${order.trackingNumber}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="rounded-full bg-brand-indigo px-4 py-2 text-[0.82rem] font-semibold text-white hover:bg-brand-indigo/90"
+              >
+                Track order →
+              </a>
+            </div>
+          </div>
+        )}
       {order.notes && (
         <div className="rounded-[14px] border border-brand-line bg-white p-4">
           <h3 className="mb-1 font-semibold text-brand-ink">Order notes</h3>
