@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { useCartStore } from '@/stores/cartStore';
 import { VariantSelector } from './VariantSelector';
@@ -14,6 +14,12 @@ import {
 } from './MultiStageSelector';
 import type { Product, Variant } from '@/types/catalog';
 
+declare global {
+  interface Window {
+    fbq?: (...args: unknown[]) => void;
+  }
+}
+
 function discountPercent(price: number, compareAt: number) {
   return Math.round(((compareAt - price) / compareAt) * 100);
 }
@@ -22,13 +28,11 @@ function formatPrice(p: number) {
   return `Rs. ${p.toLocaleString('en-LK')}`;
 }
 
-// Extract first image src from HTML string
 function extractFirstImage(html: string): string | null {
   const match = html.match(/<img[^>]+src=["']([^"']+)["']/i);
   return match ? match[1] : null;
 }
 
-// Remove first image tag from HTML string
 function removeFirstImage(html: string): string {
   return html.replace(/<img[^>]+>/i, '');
 }
@@ -73,11 +77,22 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
   const multiStageReady = !hasMultiStage || pendingPacks.length > 0;
   const canAddToCart = !isOutOfStock && multiStageReady;
 
-  // Extract first image from description for left panel
   const firstImageSrc = extractFirstImage(product.description);
   const descriptionWithoutFirstImage = firstImageSrc
     ? removeFirstImage(product.description)
     : product.description;
+
+  // Meta Pixel: ViewContent
+  useEffect(() => {
+    window.fbq?.('track', 'ViewContent', {
+      content_ids: [product.id],
+      content_name: product.name,
+      content_category: product.category.name,
+      content_type: 'product',
+      value: product.price,
+      currency: 'LKR',
+    });
+  }, [product.id, product.name, product.category.name, product.price]);
 
   const handleAddToCart = () => {
     if (hasMultiStage && pendingPacks.length > 0) {
@@ -97,6 +112,18 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
           1
         );
       }
+
+      // Meta Pixel: AddToCart (multi-stage)
+      window.fbq?.('track', 'AddToCart', {
+        content_ids: [product.id],
+        content_name: product.name,
+        content_category: product.category.name,
+        content_type: 'product',
+        num_items: pendingPacks.length,
+        value: pendingPacks.reduce((sum, p) => sum + (p.priceOverride ?? product.price), 0),
+        currency: 'LKR',
+      });
+
       setPendingPacks([]);
       setSelectedStage1Option(null);
       toast.success(`${pendingPacks.length} pack${pendingPacks.length > 1 ? 's' : ''} added to cart!`);
@@ -115,6 +142,18 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
         },
         quantity
       );
+
+      // Meta Pixel: AddToCart
+      window.fbq?.('track', 'AddToCart', {
+        content_ids: [product.id],
+        content_name: product.name,
+        content_category: product.category.name,
+        content_type: 'product',
+        num_items: quantity,
+        value: activePrice * quantity,
+        currency: 'LKR',
+      });
+
       toast.success(`${product.name} added to cart!`);
     }
     setQuantity(1);
@@ -237,10 +276,13 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
               ? `🛒 Add ${pendingPacks.length} pack${pendingPacks.length > 1 ? 's' : ''} to Cart`
               : '🛒 Add to Cart'}
       </button>
-      <WishlistButton productId={product.id} variant="bar" />
-
-      
-      
+      <WishlistButton
+        productId={product.id}
+        productName={product.name}
+        productPrice={product.price}
+        productCategory={product.category.name}
+        variant="bar"
+      />
     </div>
   );
 }

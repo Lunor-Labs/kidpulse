@@ -6,6 +6,12 @@ import { apiRegister } from '@/lib/api';
 import { PasswordField } from '@/components/features/auth/PasswordField';
 import { useAuthStore } from '@/stores/authStore';
 
+declare global {
+  interface Window {
+    fbq?: (...args: unknown[]) => void;
+  }
+}
+
 export function RegisterForm() {
   const router = useRouter();
   const search = useSearchParams();
@@ -36,6 +42,14 @@ export function RegisterForm() {
         },
         result.token
       );
+
+      // Meta Pixel: CompleteRegistration
+      window.fbq?.('track', 'CompleteRegistration', {
+        content_name: 'KidPulse Account',
+        currency: 'LKR',
+        value: 0,
+        status: true,
+      });
 
       router.push(next);
       setTimeout(() => router.refresh(), 100);

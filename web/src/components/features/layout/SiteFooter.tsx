@@ -48,9 +48,9 @@ const COLUMNS = [
 ] as const;
 
 const SOCIAL = [
-  { label: 'Facebook', href: '#', Icon: FacebookIcon },
-  { label: 'Instagram', href: '#', Icon: InstagramIcon },
-  { label: 'WhatsApp', href: '#', Icon: WhatsappIcon },
+  { label: 'Facebook', href: 'https://www.facebook.com/kidpulsefb', Icon: FacebookIcon },
+  { label: 'Instagram', href: 'https://www.instagram.com/kidpulse?cnvx=MTJjZ3F0bzc4czJvcA%3D%3D&utm_source=qr', Icon: InstagramIcon },
+  { label: 'WhatsApp', href: 'https://wa.me/94722559612', Icon: WhatsappIcon },
 ];
 
 export function SiteFooter() {
@@ -77,6 +77,8 @@ export function SiteFooter() {
                 key={label}
                 href={href}
                 aria-label={label}
+                target="_blank"
+                rel="noopener noreferrer"
                 className="flex h-[34px] w-[34px] items-center justify-center rounded-full bg-white/[0.08] text-white/70 transition-colors duration-200 hover:bg-brand-sky hover:text-brand-indigo"
               >
                 <Icon className="h-4 w-4" />
@@ -107,7 +109,6 @@ export function SiteFooter() {
         ))}
       </div>
 
-      {/* Bottom bar */}
       {/* Bottom bar */}
       <div className="border-t border-white/10">
         <div className="mx-auto max-w-7xl px-5 py-5 flex items-center justify-between flex-wrap gap-3 text-[0.78rem] text-white/45 sm:px-8">

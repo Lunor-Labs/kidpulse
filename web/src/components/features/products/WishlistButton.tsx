@@ -7,12 +7,27 @@ import { apiClient } from '@/lib/apiClient';
 import { useAuthStore } from '@/stores/authStore';
 import { useWishlistStore } from '@/stores/wishlistStore';
 
+declare global {
+  interface Window {
+    fbq?: (...args: unknown[]) => void;
+  }
+}
+
 interface WishlistButtonProps {
   productId: string;
+  productName?: string;
+  productPrice?: number;
+  productCategory?: string;
   variant?: 'card' | 'pdp' | 'bar';
 }
 
-export function WishlistButton({ productId, variant = 'card' }: WishlistButtonProps) {
+export function WishlistButton({
+  productId,
+  productName,
+  productPrice,
+  productCategory,
+  variant = 'card',
+}: WishlistButtonProps) {
   const router = useRouter();
   const pathname = usePathname();
   const token = useAuthStore((s) => s.accessToken);
@@ -32,7 +47,6 @@ export function WishlistButton({ productId, variant = 'card' }: WishlistButtonPr
       return;
     }
     setBusy(true);
-    // Optimistic update
     const wasIn = inWishlist;
     if (wasIn) remove(productId);
     else add(productId);
@@ -42,9 +56,21 @@ export function WishlistButton({ productId, variant = 'card' }: WishlistButtonPr
         { productId },
         token
       );
+
+      // Meta Pixel: AddToWishlist — only fire when actually adding
+      if (result.inWishlist) {
+        window.fbq?.('track', 'AddToWishlist', {
+          content_ids: [productId],
+          content_name: productName,
+          content_category: productCategory,
+          content_type: 'product',
+          value: productPrice,
+          currency: 'LKR',
+        });
+      }
+
       toast.success(result.inWishlist ? 'Added to wishlist' : 'Removed from wishlist');
     } catch (e) {
-      // Roll back
       if (wasIn) add(productId);
       else remove(productId);
       toast.error(e instanceof Error ? e.message : 'Could not update wishlist');

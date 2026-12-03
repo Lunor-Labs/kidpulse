@@ -18,6 +18,12 @@ import type {
   PaymentMethod,
 } from '@/types/catalog';
 
+declare global {
+  interface Window {
+    fbq?: (...args: unknown[]) => void;
+  }
+}
+
 function submitPayHereForm(fields: PayHereStartFields): void {
   const form = document.createElement('form');
   form.method = 'POST';
@@ -120,6 +126,17 @@ export function CheckoutClient() {
   const emailInvalid = !!shipping.email && !EMAIL_RE.test(shipping.email);
   const phoneInvalid = !!shipping.phone && !PHONE_RE.test(shipping.phone);
 
+  // Meta Pixel: InitiateCheckout — fires once on mount when cart has items
+  useEffect(() => {
+    if (items.length === 0) return;
+    window.fbq?.('track', 'InitiateCheckout', {
+      num_items: items.reduce((sum, i) => sum + i.quantity, 0),
+      value: subtotal,
+      currency: 'LKR',
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   useEffect(() => {
     if (items.length === 0) return;
     setPreviewLoading(true);
@@ -201,11 +218,9 @@ export function CheckoutClient() {
       couponCode: coupon?.code ?? null,
       notes: notes.trim() || null,
     };
-    // Logged-in user with a saved address selected
     if (token && selectedAddressId) {
       return { ...base, addressId: selectedAddressId };
     }
-    // Guest or logged-in user with no saved addresses — use inline shipping form
     return {
       ...base,
       shippingAddress: {
@@ -222,8 +237,6 @@ export function CheckoutClient() {
     };
   }
 
-  // Validates the inline shipping form.
-  // Skipped when a logged-in user has a saved address selected.
   function validateShippingForm(): string | null {
     if (token && selectedAddressId) return null;
     if (!shipping.email.trim()) return 'Email is required';
@@ -242,13 +255,11 @@ export function CheckoutClient() {
     setError(null);
     if (items.length === 0) return;
 
-    // Logged-in user with saved addresses but none selected
     if (token && addresses.length > 0 && !selectedAddressId) {
       setError('Please choose a shipping address');
       return;
     }
 
-    // Validate inline form (for guests and logged-in users with no saved addresses)
     const formErr = validateShippingForm();
     if (formErr) {
       setError(formErr);
@@ -346,10 +357,11 @@ export function CheckoutClient() {
                 {addresses.map((a) => (
                   <label
                     key={a.id}
-                    className={`flex cursor-pointer items-start gap-3 rounded-[12px] border p-3 text-[0.9rem] ${selectedAddressId === a.id
+                    className={`flex cursor-pointer items-start gap-3 rounded-[12px] border p-3 text-[0.9rem] ${
+                      selectedAddressId === a.id
                         ? 'border-brand-indigo bg-brand-indigo/5'
                         : 'border-brand-line bg-white'
-                      }`}
+                    }`}
                   >
                     <input
                       type="radio"
@@ -385,7 +397,6 @@ export function CheckoutClient() {
               </div>
             )}
 
-            {/* Show inline form for guests OR logged-in users with no saved addresses */}
             {(!token || addresses.length === 0) && (
               <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                 <div className="md:col-span-2">
@@ -522,10 +533,11 @@ export function CheckoutClient() {
               ).map((opt) => (
                 <label
                   key={opt.key}
-                  className={`flex cursor-pointer items-start gap-3 rounded-[12px] border p-3 ${paymentMethod === opt.key
+                  className={`flex cursor-pointer items-start gap-3 rounded-[12px] border p-3 ${
+                    paymentMethod === opt.key
                       ? 'border-brand-indigo bg-brand-indigo/5'
                       : 'border-brand-line bg-white'
-                    } ${opt.disabled ? 'opacity-50' : ''}`}
+                  } ${opt.disabled ? 'opacity-50' : ''}`}
                 >
                   <input
                     type="radio"
