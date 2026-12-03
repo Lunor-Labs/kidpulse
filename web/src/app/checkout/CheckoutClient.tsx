@@ -61,7 +61,7 @@ const EMPTY_SHIPPING: ShippingForm = {
 
 function useHasHydrated(): boolean {
   return useSyncExternalStore(
-    () => () => {},
+    () => () => { },
     () => true,
     () => false
   );
@@ -76,7 +76,6 @@ const inputClass =
 
 const inputErrorClass =
   'w-full rounded-[10px] border border-brand-berry bg-white px-3 py-2 text-[0.9rem] text-brand-ink focus:border-brand-berry focus:outline-none';
-
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PHONE_RE = /^[0-9+\s\-()]{7,20}$/;
@@ -102,7 +101,6 @@ export function CheckoutClient() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Shipping comes from the server cart preview (uses admin settings + product overrides).
   const [shippingAmount, setShippingAmount] = useState<number | null>(null);
   const [freeThreshold, setFreeThreshold] = useState<number | null>(null);
 
@@ -147,7 +145,7 @@ export function CheckoutClient() {
           setCoupon(result.coupon);
         }
       })
-      .catch(() => {})
+      .catch(() => { })
       .finally(() => setPreviewLoading(false));
   }, [items, token, coupon?.code]);
 
@@ -160,7 +158,7 @@ export function CheckoutClient() {
         const def = data.find((a) => a.isDefault) ?? data[0];
         if (def) setSelectedAddressId(def.id);
       })
-      .catch(() => {});
+      .catch(() => { });
   }, [token, hydrated]);
 
   useEffect(() => {
@@ -196,7 +194,6 @@ export function CheckoutClient() {
         productId: i.productId,
         variantId: i.variantId ?? null,
         stage1OptionId: i.stage1OptionId ?? null,
-        // ✅ Fix: renamed from stageOptionIds to stageSelections
         stageSelections: i.stageSelections ?? null,
         quantity: i.quantity,
       })),
@@ -204,9 +201,11 @@ export function CheckoutClient() {
       couponCode: coupon?.code ?? null,
       notes: notes.trim() || null,
     };
+    // Logged-in user with a saved address selected
     if (token && selectedAddressId) {
       return { ...base, addressId: selectedAddressId };
     }
+    // Guest or logged-in user with no saved addresses — use inline shipping form
     return {
       ...base,
       shippingAddress: {
@@ -223,8 +222,10 @@ export function CheckoutClient() {
     };
   }
 
-  function validateGuest(): string | null {
-    if (token) return null;
+  // Validates the inline shipping form.
+  // Skipped when a logged-in user has a saved address selected.
+  function validateShippingForm(): string | null {
+    if (token && selectedAddressId) return null;
     if (!shipping.email.trim()) return 'Email is required';
     if (!EMAIL_RE.test(shipping.email.trim())) return 'Please enter a valid email address';
     if (!shipping.fullName.trim()) return 'Full name is required';
@@ -240,19 +241,20 @@ export function CheckoutClient() {
     e.preventDefault();
     setError(null);
     if (items.length === 0) return;
-    if (token && !selectedAddressId && addresses.length > 0) {
+
+    // Logged-in user with saved addresses but none selected
+    if (token && addresses.length > 0 && !selectedAddressId) {
       setError('Please choose a shipping address');
       return;
     }
-    if (token && addresses.length === 0) {
-      setError('Add a shipping address in your account first');
+
+    // Validate inline form (for guests and logged-in users with no saved addresses)
+    const formErr = validateShippingForm();
+    if (formErr) {
+      setError(formErr);
       return;
     }
-    const guestErr = validateGuest();
-    if (guestErr) {
-      setError(guestErr);
-      return;
-    }
+
     setSubmitting(true);
     try {
       const result: CheckoutResult = await storefrontApi.placeOrder(buildPayload(), token);
@@ -344,11 +346,10 @@ export function CheckoutClient() {
                 {addresses.map((a) => (
                   <label
                     key={a.id}
-                    className={`flex cursor-pointer items-start gap-3 rounded-[12px] border p-3 text-[0.9rem] ${
-                      selectedAddressId === a.id
+                    className={`flex cursor-pointer items-start gap-3 rounded-[12px] border p-3 text-[0.9rem] ${selectedAddressId === a.id
                         ? 'border-brand-indigo bg-brand-indigo/5'
                         : 'border-brand-line bg-white'
-                    }`}
+                      }`}
                   >
                     <input
                       type="radio"
@@ -384,6 +385,7 @@ export function CheckoutClient() {
               </div>
             )}
 
+            {/* Show inline form for guests OR logged-in users with no saved addresses */}
             {(!token || addresses.length === 0) && (
               <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                 <div className="md:col-span-2">
@@ -520,11 +522,10 @@ export function CheckoutClient() {
               ).map((opt) => (
                 <label
                   key={opt.key}
-                  className={`flex cursor-pointer items-start gap-3 rounded-[12px] border p-3 ${
-                    paymentMethod === opt.key
+                  className={`flex cursor-pointer items-start gap-3 rounded-[12px] border p-3 ${paymentMethod === opt.key
                       ? 'border-brand-indigo bg-brand-indigo/5'
                       : 'border-brand-line bg-white'
-                  } ${opt.disabled ? 'opacity-50' : ''}`}
+                    } ${opt.disabled ? 'opacity-50' : ''}`}
                 >
                   <input
                     type="radio"
@@ -561,12 +562,8 @@ export function CheckoutClient() {
         <aside className="h-fit rounded-[16px] border border-brand-line bg-white p-5">
           <h2 className="mb-4 font-chewy text-[1.3rem] text-brand-indigo">Your order</h2>
           <ul className="mb-4 space-y-2">
-            {items.map((item, idx) => (
-              <li
-                // ✅ Fix: use idx fallback since stageSelections is an array of objects
-                key={item.cartKey}
-                className="flex items-center gap-3"
-              >
+            {items.map((item) => (
+              <li key={item.cartKey} className="flex items-center gap-3">
                 <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-[8px] bg-brand-cream/40">
                   {item.imageUrl && (
                     <Image
