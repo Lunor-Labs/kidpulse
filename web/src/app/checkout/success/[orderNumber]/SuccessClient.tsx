@@ -6,6 +6,12 @@ import { storefrontApi } from '@/lib/storefrontApi';
 import { useAuthStore } from '@/stores/authStore';
 import type { Order } from '@/types/catalog';
 
+declare global {
+  interface Window {
+    fbq?: (...args: unknown[]) => void;
+  }
+}
+
 interface Props {
   orderNumber: string;
   createdAccount: boolean;
@@ -31,7 +37,18 @@ export function SuccessClient({ orderNumber, createdAccount }: Props) {
     storefrontApi
       .getOrder(orderNumber, token)
       .then((data) => {
-        if (!ignore) setOrder(data);
+        if (!ignore) {
+          setOrder(data);
+
+          // Meta Pixel: Purchase
+          window.fbq?.('track', 'Purchase', {
+            value: data.total,
+            currency: 'LKR',
+            content_ids: data.items.map((item) => item.productId ?? item.id),
+            content_type: 'product',
+            num_items: data.items.reduce((sum, item) => sum + item.quantity, 0),
+          });
+        }
       })
       .catch((err: Error) => {
         if (!ignore) setError(err.message);

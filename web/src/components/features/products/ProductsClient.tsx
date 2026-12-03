@@ -1,14 +1,19 @@
 'use client';
 
-import { useCallback, useEffect, useState, useTransition } from 'react';
+import { useCallback, useEffect, useRef, useState, useTransition } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { ProductCard } from '@/components/features/home/ProductCard';
 import { ActiveFilters } from './ActiveFilters';
 import { FilterSidebar } from './FilterSidebar';
 import type { Category, Product } from '@/types/catalog';
 
-const MAX_PRICE = 15000;
+declare global {
+  interface Window {
+    fbq?: (...args: unknown[]) => void;
+  }
+}
 
+const MAX_PRICE = 15000;
 
 const SORT_OPTIONS = [
   { value: 'featured', label: 'Featured' },
@@ -50,6 +55,21 @@ export function ProductsClient({
   const [query, setQuery] = useState<string>(initialQuery);
   const [filtersOpen, setFiltersOpen] = useState(false);
 
+  // Track which queries we've already fired Search for to avoid duplicates
+  const firedSearchRef = useRef<string>('');
+
+  // Meta Pixel: Search — fire when initialQuery is present on page load
+  useEffect(() => {
+    const q = initialQuery.trim();
+    if (q && firedSearchRef.current !== q) {
+      firedSearchRef.current = q;
+      window.fbq?.('track', 'Search', {
+        search_string: q,
+        content_category: initialCategories.join(', ') || 'All',
+      });
+    }
+  }, [initialQuery, initialCategories]);
+
   useEffect(() => {
     if (!filtersOpen) return;
     const prev = document.body.style.overflow;
@@ -76,6 +96,17 @@ export function ProductsClient({
       if (s !== 'featured') p.set('sort', s);
       if (q.trim()) p.set('q', q.trim());
       const qs = p.toString();
+
+      // Meta Pixel: Search — fire when query changes
+      const trimmed = q.trim();
+      if (trimmed && firedSearchRef.current !== trimmed) {
+        firedSearchRef.current = trimmed;
+        window.fbq?.('track', 'Search', {
+          search_string: trimmed,
+          content_category: cats.join(', ') || 'All',
+        });
+      }
+
       startTransition(() => {
         router.push(pathname + (qs ? `?${qs}` : ''), { scroll: false });
       });
@@ -114,6 +145,7 @@ export function ProductsClient({
     setSelectedMaxAge(null);
     setSort('featured');
     setQuery('');
+    firedSearchRef.current = '';
     startTransition(() => {
       router.push(pathname, { scroll: false });
     });
