@@ -16,9 +16,14 @@ export const productListQuerySchema = z.object({
     .transform((v) => (v === undefined ? undefined : v === 'true')),
   categoryId: z.string().min(1).optional(),
   category: z
-    .string()
+    .union([
+      z.string().transform((v) => csv(v) ?? []),
+      z.array(z.string()).transform((arr) =>
+        arr.flatMap((v) => csv(v) ?? [v]).filter(Boolean)
+      ),
+    ])
     .optional()
-    .transform(csv),
+    .transform((v) => (v && v.length > 0 ? v : undefined)),
   exclude: z.string().min(1).optional(),
   minPrice: z.coerce.number().min(0).optional(),
   maxPrice: z.coerce.number().min(0).optional(),
