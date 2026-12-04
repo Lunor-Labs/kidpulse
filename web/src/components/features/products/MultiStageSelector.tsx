@@ -35,7 +35,7 @@ export interface MultiStageSelectorValue {
 interface Props {
   stages: VariantStage[];
   onAddPack: (value: MultiStageSelectorValue) => void;
-  onRemovePack?: (index: number) => void; // ✅ new
+  onRemovePack?: (index: number) => void;
   onStage1Select?: (option: StageOption | null) => void;
 }
 
@@ -58,7 +58,7 @@ function CharacterPicker({
   function setQty(optionId: string, qty: number) {
     const opt = stage2.options.find((o) => o.id === optionId);
     if (!opt) return;
-    const newQty = Math.max(0, Math.min(qty, Math.min(opt.stockQuantity, packSize)));
+    const newQty = Math.max(0, Math.min(qty, packSize));
     const newTotalWithout = totalSelected - (quantities[optionId] ?? 0);
     const canAdd = packSize - newTotalWithout;
     const finalQty = Math.min(newQty, canAdd);
@@ -128,7 +128,7 @@ function CharacterPicker({
                   <button
                     type="button"
                     onClick={() => setQty(opt.id, qty + 1)}
-                    disabled={remaining === 0 || qty >= opt.stockQuantity}
+                    disabled={remaining === 0}
                     className="flex h-7 w-7 items-center justify-center rounded-full border border-brand-line text-[0.9rem] font-bold text-brand-ink hover:bg-brand-cream disabled:opacity-30"
                   >
                     +
@@ -232,7 +232,7 @@ export function MultiStageSelector({ stages, onAddPack, onRemovePack, onStage1Se
                 type="button"
                 onClick={() => {
                   setAddedPacks((prev) => prev.filter((_, pi) => pi !== i));
-                  onRemovePack?.(i); // ✅ tell parent to remove at same index
+                  onRemovePack?.(i);
                 }}
                 className="ml-auto shrink-0 text-brand-ink-soft hover:text-brand-berry"
               >
@@ -250,8 +250,7 @@ export function MultiStageSelector({ stages, onAddPack, onRemovePack, onStage1Se
           </p>
           <div className="flex flex-wrap gap-2">
             {stage1.options.map((opt) => {
-              const required = opt.selectCount ?? 1;
-              const outOfStock = inStockS2Count < required;
+              const outOfStock = inStockS2Count === 0;
               return (
                 <button
                   key={opt.id}
