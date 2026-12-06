@@ -99,6 +99,7 @@ adminRouter.delete('/products/:id', products.remove);
 
 adminRouter.get('/orders', orders.list);
 adminRouter.get('/orders/:orderNumber', orders.get);
+adminRouter.get('/orders/:orderNumber/tracking', orders.tracking);
 adminRouter.get('/orders/:orderNumber/invoice.pdf', orders.invoice);
 adminRouter.get('/orders/:orderNumber/packing-slip.pdf', orders.packingSlip);
 adminRouter.put(

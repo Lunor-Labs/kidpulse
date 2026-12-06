@@ -1,13 +1,16 @@
 import { NextFunction, Request, Response } from 'express';
 import { OrderService } from '../services/OrderService';
 import { PromotionsService } from '../services/PromotionsService';
+import { courierTrackingService } from '../services/CourierTrackingService';
+import { AppError } from '../lib/AppError';
 import { prisma } from '../lib/prisma';
 import type { CheckoutInput, CartPreviewInput } from '../types/accountSchemas';
 
 export class OrderController {
   constructor(
     private orderService = new OrderService(),
-    private promotionsService = new PromotionsService()
+    private promotionsService = new PromotionsService(),
+    private trackingService = courierTrackingService
   ) { }
 
   checkout = async (req: Request, res: Response, next: NextFunction) => {
@@ -136,6 +139,17 @@ export class OrderController {
       const { orderNumber } = req.params;
       const order = await this.orderService.getForUserByNumber(req.user!, orderNumber);
       res.json({ data: order });
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  tracking = async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const order = await this.orderService.getForUserByNumber(req.user!, req.params.orderNumber);
+      if (!order.trackingNumber) throw new AppError('This order has no tracking number yet', 404);
+      const tracking = await this.trackingService.track(order.trackingNumber, order.ship.phone);
+      res.json({ data: tracking });
     } catch (error) {
       next(error);
     }

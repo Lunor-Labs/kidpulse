@@ -186,6 +186,25 @@ export interface OrderDto {
   updatedAt: string;
 }
 
+export interface CourierLiveStatusDto {
+  /** Courier's own status text, e.g. "In Transit", "Out for Delivery", "Delivered". */
+  status: string;
+  collectedAt: string | null;
+  destinationBranch: string | null;
+  weightKg: number | null;
+}
+
+export interface CourierTrackingDto {
+  courier: 'KOOMBIYO';
+  trackingNumber: string;
+  /** Courier's public tracking page for this parcel; always usable as a fallback. */
+  trackingUrl: string;
+  /** OK: live status loaded. NOT_FOUND: courier has no record yet. UNAVAILABLE: courier could not be reached. */
+  liveState: 'OK' | 'NOT_FOUND' | 'UNAVAILABLE';
+  live: CourierLiveStatusDto | null;
+  checkedAt: string;
+}
+
 export interface CouponValidationDto {
   code: string;
   type: 'FIXED' | 'PERCENT';

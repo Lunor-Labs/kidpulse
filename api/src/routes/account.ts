@@ -43,3 +43,4 @@ accountRouter.post(
 
 accountRouter.get('/orders', orders.list);
 accountRouter.get('/orders/:orderNumber', orders.getByNumber);
+accountRouter.get('/orders/:orderNumber/tracking', orders.tracking);

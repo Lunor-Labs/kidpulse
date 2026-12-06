@@ -2,6 +2,7 @@ import { NextFunction, Request, Response } from 'express';
 import { AppError } from '../lib/AppError';
 import { AdminOrderService } from '../services/AdminOrderService';
 import { InvoiceService } from '../services/InvoiceService';
+import { courierTrackingService } from '../services/CourierTrackingService';
 import type {
   BankPaymentActionInput,
   OrderShippingUpdateInput,
@@ -11,7 +12,8 @@ import type {
 export class AdminOrderController {
   constructor(
     private orderService = new AdminOrderService(),
-    private invoiceService = new InvoiceService()
+    private invoiceService = new InvoiceService(),
+    private trackingService = courierTrackingService
   ) {}
 
   list = async (req: Request, res: Response, next: NextFunction) => {
@@ -31,6 +33,17 @@ export class AdminOrderController {
     try {
       const row = await this.orderService.getByNumber(req.params.orderNumber);
       res.json({ data: row });
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  tracking = async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const order = await this.orderService.getByNumber(req.params.orderNumber);
+      if (!order.trackingNumber) throw new AppError('This order has no tracking number yet', 404);
+      const tracking = await this.trackingService.track(order.trackingNumber, order.ship.phone);
+      res.json({ data: tracking });
     } catch (error) {
       next(error);
     }
