@@ -92,21 +92,23 @@ export class InvoiceService {
       .fillColor(INK)
       .fontSize(11)
       .font('Helvetica-Bold')
-      .text(order.shipFullName, 48, 148);
+      .text(order.shipFullName, 48, 148, { width: 260 });
     doc
       .fillColor(INK)
       .font('Helvetica')
       .fontSize(10)
-      .text(order.shipAddressLine1, 48, 164);
-    if (order.shipAddressLine2) doc.text(order.shipAddressLine2);
+      .text(order.shipAddressLine1, 48, doc.y + 2, { width: 260 });
+    if (order.shipAddressLine2) doc.text(order.shipAddressLine2, { width: 260 });
     doc.text(
       `${order.shipCity}, ${order.shipDistrict}${
         order.shipPostalCode ? ` ${order.shipPostalCode}` : ''
-      }`
+      }`,
+      { width: 260 }
     );
-    doc.text(order.shipCountry);
-    doc.text(order.shipPhone);
-    doc.text(order.shipEmail);
+    doc.text(order.shipCountry, { width: 260 });
+    doc.text(order.shipPhone, { width: 260 });
+    doc.text(order.shipEmail, { width: 260 });
+    const billToBottom = doc.y;
 
     doc
       .fillColor(INK_SOFT)
@@ -122,7 +124,7 @@ export class InvoiceService {
       .text(`Order status: ${order.status}`);
     if (order.couponCode) doc.text(`Coupon: ${order.couponCode}`);
 
-    let y = doc.y + 24;
+    let y = Math.max(billToBottom, doc.y) + 24;
     doc
       .fillColor(INK_SOFT)
       .fontSize(9)
