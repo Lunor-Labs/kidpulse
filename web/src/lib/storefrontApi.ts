@@ -6,6 +6,7 @@ import type {
   CheckoutInput,
   CheckoutResult,
   CouponValidation,
+  CourierTracking,
   Order,
   PayHereStartFields,
 } from '@/types/catalog';
@@ -36,6 +37,9 @@ export const storefrontApi = {
 
   listOrders: (token: string | null) =>
     apiClient.get<Order[]>('/api/v1/account/orders', token),
+
+  getOrderTracking: (orderNumber: string, token: string | null) =>
+    apiClient.get<CourierTracking>(`/api/v1/account/orders/${orderNumber}/tracking`, token),
 
   getOrder: (orderNumber: string, token: string | null) =>
     apiClient.get<Order>(`/api/v1/account/orders/${orderNumber}`, token),

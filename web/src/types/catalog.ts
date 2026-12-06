@@ -163,6 +163,24 @@ export type OrderStatus =
 
 export type PaymentMethod = 'PAYHERE' | 'COD' | 'BANK_TRANSFER';
 
+export interface CourierLiveStatus {
+  /** Courier's own status text, e.g. "In Transit", "Out for Delivery", "Delivered". */
+  status: string;
+  collectedAt: string | null;
+  destinationBranch: string | null;
+  weightKg: number | null;
+}
+
+export interface CourierTracking {
+  courier: 'KOOMBIYO';
+  trackingNumber: string;
+  /** Courier's public tracking page; always usable as a fallback. */
+  trackingUrl: string;
+  liveState: 'OK' | 'NOT_FOUND' | 'UNAVAILABLE';
+  live: CourierLiveStatus | null;
+  checkedAt: string;
+}
+
 export interface Order {
   id: string;
   orderNumber: string;

@@ -1,6 +1,7 @@
 'use client';
 
 import { apiClient } from './apiClient';
+import type { CourierTracking } from '@/types/catalog';
 import type {
   AdminActionLogPage,
   AdminAutoDiscount,
@@ -134,6 +135,8 @@ export const adminApi = {
   },
   getOrder: (orderNumber: string, token: string | null) =>
     apiClient.get<AdminOrderDetail>(`/api/v1/admin/orders/${orderNumber}`, token),
+  getOrderTracking: (orderNumber: string, token: string | null) =>
+    apiClient.get<CourierTracking>(`/api/v1/admin/orders/${orderNumber}/tracking`, token),
   updateOrderStatus: (
     id: string,
     body: { status: string; note?: string | null },
