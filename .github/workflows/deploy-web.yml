@@ -66,8 +66,12 @@ jobs:
 
       - name: Deploy to Vercel (Preview)
         run: |
+          # --archive=tgz uploads the build as one file. Without it every built
+          # file counts toward the free plan's 5,000 uploads/day, which a few
+          # deploys in a day exhaust ("api-upload-free").
           vercel deploy \
             --prebuilt \
+            --archive=tgz \
             --target=preview \
             --token=${{ secrets.VERCEL_TOKEN }}
 
@@ -124,7 +128,9 @@ jobs:
 
       - name: Deploy to Vercel (Production)
         run: |
+          # See the preview step: one archive instead of one upload per file.
           vercel deploy \
             --prebuilt \
+            --archive=tgz \
             --prod \
             --token=${{ secrets.VERCEL_TOKEN }}
