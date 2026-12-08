@@ -54,6 +54,13 @@ const nextConfig: NextConfig = {
     NEXT_PUBLIC_API_URL: API_URL,
   },
   images: {
+    // Vercel's image optimizer is a paid, metered feature: once the plan's
+    // quota runs out every /_next/image request returns 402 and images render
+    // blank. Images are instead served as stored, straight from the API's
+    // /media route; the API resizes and WebP-encodes them at upload time
+    // (api/src/services/UploadService.ts). With this on, remotePatterns and
+    // formats below are not used; they are kept for if optimization returns.
+    unoptimized: true,
     formats: ['image/avif', 'image/webp'],
     remotePatterns: [
       // Local Supabase storage, written by `npm run seed` against a local stack.
