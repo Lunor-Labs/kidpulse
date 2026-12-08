@@ -9,6 +9,7 @@ import type {
   AdminCoupon,
   AdminCustomerDetail,
   AdminCustomerListPage,
+  AdminDashboardOverview,
   AdminDashboardStats,
   AdminHomeBanner,
   AdminOrderDetail,
@@ -74,6 +75,8 @@ export async function downloadCsv(
 export const adminApi = {
   dashboard: (token: string | null) =>
     apiClient.get<AdminDashboardStats>('/api/v1/admin/dashboard', token),
+  dashboardOverview: (token: string | null) =>
+    apiClient.get<AdminDashboardOverview>('/api/v1/admin/dashboard/overview', token),
 
   listCategories: (token: string | null) =>
     apiClient.get<AdminCategory[]>('/api/v1/admin/categories', token),
@@ -120,11 +123,19 @@ export const adminApi = {
     apiClient.delete<void>(`/api/v1/admin/product-banners/${id}`, token),
 
   listOrders: (
-    filters: { status?: string; q?: string; limit?: number },
+    filters: {
+      status?: string;
+      paymentMethod?: string;
+      needsTracking?: boolean;
+      q?: string;
+      limit?: number;
+    },
     token: string | null
   ) => {
     const params = new URLSearchParams();
     if (filters.status && filters.status !== 'ALL') params.set('status', filters.status);
+    if (filters.paymentMethod) params.set('paymentMethod', filters.paymentMethod);
+    if (filters.needsTracking) params.set('needsTracking', '1');
     if (filters.q) params.set('q', filters.q);
     if (filters.limit) params.set('limit', String(filters.limit));
     const qs = params.toString();

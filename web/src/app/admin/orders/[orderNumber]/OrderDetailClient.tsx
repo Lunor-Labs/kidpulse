@@ -7,29 +7,15 @@ import { AccountCard } from '@/components/features/account/AccountCard';
 import { CourierTrackingStatus } from '@/components/features/orders/CourierTrackingStatus';
 import { useCourierTracking } from '@/hooks/useCourierTracking';
 import { adminApi } from '@/lib/adminApi';
+import { ORDER_STATUS_LABEL, ORDER_STATUS_TONE } from '@/lib/orderStatus';
 import { useAuthStore } from '@/stores/authStore';
 import type {
   AdminOrderDetail,
   AdminOrderShippingUpdate,
 } from '@/types/admin';
 
-const STATUS_LABEL: Record<string, string> = {
-  PENDING_PAYMENT: 'Pending payment',
-  PROCESSING: 'Processing',
-  SHIPPED: 'Shipped',
-  DELIVERED: 'Delivered',
-  CANCELLED: 'Cancelled',
-  FAILED: 'Failed',
-};
-
-const STATUS_TONE: Record<string, string> = {
-  PENDING_PAYMENT: 'bg-brand-gold-deep/15 text-brand-gold-deep',
-  PROCESSING: 'bg-brand-indigo/15 text-brand-indigo',
-  SHIPPED: 'bg-brand-olive/15 text-brand-olive',
-  DELIVERED: 'bg-brand-olive/25 text-brand-olive',
-  CANCELLED: 'bg-brand-berry/15 text-brand-berry',
-  FAILED: 'bg-brand-berry/15 text-brand-berry',
-};
+const STATUS_LABEL = ORDER_STATUS_LABEL;
+const STATUS_TONE = ORDER_STATUS_TONE;
 
 const API_BASE = process.env.API_URL ?? 'http://localhost:4000';
 

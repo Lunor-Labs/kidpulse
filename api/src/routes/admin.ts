@@ -12,6 +12,7 @@ import { AdminCouponController } from '../controllers/AdminCouponController';
 import { AdminCustomerController } from '../controllers/AdminCustomerController';
 import { AdminDiscountController } from '../controllers/AdminDiscountController';
 import { AdminOrderController } from '../controllers/AdminOrderController';
+import { AdminDashboardController } from '../controllers/AdminDashboardController';
 import { AdminProductController } from '../controllers/AdminProductController';
 import { AdminSettingsController } from '../controllers/AdminSettingsController';
 import { AdminStaffController } from '../controllers/AdminStaffController';
@@ -47,6 +48,7 @@ const productBanners = new ProductBannerController();
 const moments = new MomentsGalleryController();
 const settings = new AdminSettingsController();
 const orders = new AdminOrderController();
+const dashboard = new AdminDashboardController();
 const coupons = new AdminCouponController();
 const discounts = new AdminDiscountController();
 const customers = new AdminCustomerController();
@@ -58,6 +60,7 @@ const emailService = new EmailService();
 adminRouter.use(authenticate, requireRole('staff', 'super_admin'), adminActionLog);
 
 adminRouter.get('/dashboard', products.dashboard);
+adminRouter.get('/dashboard/overview', dashboard.overview);
 
 adminRouter.get('/categories', categories.list);
 adminRouter.get('/categories/:id', categories.get);

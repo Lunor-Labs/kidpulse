@@ -50,6 +50,10 @@ const STATUS_LABELS: Record<string, string> = {
 
 export interface ListFilter {
   status?: string;
+  /** COD, BANK_TRANSFER or PAYHERE. */
+  paymentMethod?: string;
+  /** Only orders with no tracking number yet. */
+  needsTracking?: boolean;
   search?: string;
   limit?: number;
 }
@@ -71,6 +75,8 @@ export class AdminOrderService {
   async list(filter: ListFilter): Promise<AdminOrderListItemDto[]> {
     const where: Record<string, unknown> = {};
     if (filter.status && filter.status !== 'ALL') where.status = filter.status;
+    if (filter.paymentMethod) where.paymentMethod = filter.paymentMethod;
+    if (filter.needsTracking) where.trackingNumber = null;
     if (filter.search?.trim()) {
       const q = filter.search.trim();
       where.OR = [
