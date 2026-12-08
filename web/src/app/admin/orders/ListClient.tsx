@@ -4,36 +4,31 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { AccountCard } from '@/components/features/account/AccountCard';
 import { adminApi } from '@/lib/adminApi';
+import { ORDER_STATUS_LABEL, ORDER_STATUS_TONE, PAYMENT_METHOD_LABEL } from '@/lib/orderStatus';
 import { useAuthStore } from '@/stores/authStore';
 import type { AdminOrderListItem } from '@/types/admin';
 
 const STATUS_TABS: Array<{ value: string; label: string }> = [
   { value: 'ALL', label: 'All' },
-  { value: 'PENDING_PAYMENT', label: 'Pending payment' },
-  { value: 'PROCESSING', label: 'Processing' },
-  { value: 'SHIPPED', label: 'Shipped' },
-  { value: 'DELIVERED', label: 'Delivered' },
-  { value: 'CANCELLED', label: 'Cancelled' },
-  { value: 'FAILED', label: 'Failed' },
+  ...[
+    'PENDING',
+    'PENDING_PAYMENT',
+    'PROCESSING',
+    'SHIPPED',
+    'DELIVERED',
+    'CANCELLED',
+    'FAILED',
+  ].map((value) => ({ value, label: ORDER_STATUS_LABEL[value] })),
 ];
 
-const STATUS_TONE: Record<string, string> = {
-  PENDING_PAYMENT: 'bg-brand-gold-deep/15 text-brand-gold-deep',
-  PROCESSING: 'bg-brand-indigo/15 text-brand-indigo',
-  SHIPPED: 'bg-brand-olive/15 text-brand-olive',
-  DELIVERED: 'bg-brand-olive/25 text-brand-olive',
-  CANCELLED: 'bg-brand-berry/15 text-brand-berry',
-  FAILED: 'bg-brand-berry/15 text-brand-berry',
-};
+const STATUS_TONE = ORDER_STATUS_TONE;
+const STATUS_LABEL = ORDER_STATUS_LABEL;
 
-const STATUS_LABEL: Record<string, string> = {
-  PENDING_PAYMENT: 'Pending payment',
-  PROCESSING: 'Processing',
-  SHIPPED: 'Shipped',
-  DELIVERED: 'Delivered',
-  CANCELLED: 'Cancelled',
-  FAILED: 'Failed',
-};
+interface OrdersListClientProps {
+  initialStatus: string;
+  initialPaymentMethod: string | null;
+  initialNeedsTracking: boolean;
+}
 
 function money(v: number, currency: string) {
   return `${currency} ${v.toLocaleString('en-LK', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -44,10 +39,17 @@ function shortDate(iso: string) {
   return d.toLocaleDateString('en-LK', { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
-export function OrdersListClient() {
+export function OrdersListClient({
+  initialStatus,
+  initialPaymentMethod,
+  initialNeedsTracking,
+}: OrdersListClientProps) {
   const token = useAuthStore((s) => s.accessToken);
   const hydrated = useAuthStore((s) => s.hydrated);
-  const [status, setStatus] = useState<string>('ALL');
+  const [status, setStatus] = useState<string>(initialStatus);
+  // Extra filters arrive from dashboard links; shown as a removable chip.
+  const [paymentMethod, setPaymentMethod] = useState<string | null>(initialPaymentMethod);
+  const [needsTracking, setNeedsTracking] = useState(initialNeedsTracking);
   const [q, setQ] = useState('');
   const [debouncedQ, setDebouncedQ] = useState('');
   const [rows, setRows] = useState<AdminOrderListItem[] | null>(null);
@@ -64,7 +66,16 @@ export function OrdersListClient() {
     setRows(null);
     setError(null);
     adminApi
-      .listOrders({ status, q: debouncedQ || undefined, limit: 200 }, token)
+      .listOrders(
+        {
+          status,
+          paymentMethod: paymentMethod ?? undefined,
+          needsTracking,
+          q: debouncedQ || undefined,
+          limit: 200,
+        },
+        token
+      )
       .then((data) => {
         if (!ignore) setRows(data);
       })
@@ -74,7 +85,12 @@ export function OrdersListClient() {
     return () => {
       ignore = true;
     };
-  }, [status, debouncedQ, token, hydrated]);
+  }, [status, paymentMethod, needsTracking, debouncedQ, token, hydrated]);
+
+  const extraFilters = [
+    paymentMethod && (PAYMENT_METHOD_LABEL[paymentMethod] ?? paymentMethod),
+    needsTracking && 'No tracking number',
+  ].filter(Boolean);
 
   return (
     <AccountCard
@@ -97,6 +113,25 @@ export function OrdersListClient() {
           </button>
         ))}
       </div>
+
+      {extraFilters.length > 0 && (
+        <div className="mb-4 flex items-center gap-2 text-[0.82rem] text-brand-ink-soft">
+          <span>Also filtered by:</span>
+          <span className="rounded-full bg-brand-cream px-3 py-1 font-semibold text-brand-ink">
+            {extraFilters.join(' · ')}
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              setPaymentMethod(null);
+              setNeedsTracking(false);
+            }}
+            className="font-semibold text-brand-indigo hover:underline"
+          >
+            Clear
+          </button>
+        </div>
+      )}
 
       <div className="mb-4">
         <input

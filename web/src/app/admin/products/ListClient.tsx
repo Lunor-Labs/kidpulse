@@ -20,12 +20,18 @@ function stockLabel(p: AdminProduct) {
   return { text: `${p.stockQuantity}`, tone: 'bg-brand-olive/15 text-brand-olive' };
 }
 
-export function ProductsListClient() {
+interface ProductsListClientProps {
+  /** From the dashboard's Low stock tile: show only products at or below their alert level. */
+  lowStockOnly: boolean;
+}
+
+export function ProductsListClient({ lowStockOnly }: ProductsListClientProps) {
   const token = useAuthStore((s) => s.accessToken);
   const hydrated = useAuthStore((s) => s.hydrated);
   const [rows, setRows] = useState<AdminProduct[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [q, setQ] = useState('');
+  const [lowOnly, setLowOnly] = useState(lowStockOnly);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -47,14 +53,15 @@ export function ProductsListClient() {
   const filtered = useMemo(() => {
     if (!rows) return null;
     const query = q.trim().toLowerCase();
-    if (!query) return rows;
     return rows.filter(
       (p) =>
-        p.name.toLowerCase().includes(query) ||
-        p.sku.toLowerCase().includes(query) ||
-        p.category.name.toLowerCase().includes(query)
+        (!lowOnly || (p.isActive && p.stockQuantity <= p.lowStockAlert)) &&
+        (!query ||
+          p.name.toLowerCase().includes(query) ||
+          p.sku.toLowerCase().includes(query) ||
+          p.category.name.toLowerCase().includes(query))
     );
-  }, [rows, q]);
+  }, [rows, q, lowOnly]);
 
   async function handleDelete(id: string, name: string) {
     if (!confirm(`Delete "${name}"? This will hide it from the storefront.`)) return;
@@ -83,7 +90,7 @@ export function ProductsListClient() {
         </Link>
       }
     >
-      <div className="mb-4">
+      <div className="mb-4 flex flex-wrap items-center gap-3">
         <input
           type="search"
           placeholder="Search name, SKU or category…"
@@ -91,6 +98,15 @@ export function ProductsListClient() {
           onChange={(e) => setQ(e.target.value)}
           className="w-full rounded-[10px] border border-brand-line bg-white px-3 py-2 text-[0.88rem] outline-none focus:border-brand-indigo focus:ring-2 focus:ring-brand-indigo/20 md:max-w-md"
         />
+        <label className="flex items-center gap-2 text-[0.86rem] text-brand-ink">
+          <input
+            type="checkbox"
+            checked={lowOnly}
+            onChange={(e) => setLowOnly(e.target.checked)}
+            className="h-4 w-4 accent-brand-indigo"
+          />
+          Low stock only
+        </label>
       </div>
 
       {error && (

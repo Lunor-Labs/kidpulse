@@ -638,3 +638,36 @@ export interface AdminSettingsFormValues {
   newsletterSubtext: string | null;
   newsletterDiscountPct: number | null;
 }
+export interface AdminDashboardAttention {
+  /** COD orders placed but not yet confirmed (status PENDING). */
+  newOrders: number;
+  bankTransfersAwaiting: number;
+  /** Of those, how many are past the bank-transfer deadline in settings. */
+  bankTransfersOverdue: number;
+  /** PROCESSING orders with no tracking number yet. */
+  toShip: number;
+  failedPayments: number;
+}
+
+export interface AdminSalesFigures {
+  revenue: number;
+  orderCount: number;
+  averageOrderValue: number;
+}
+
+export interface AdminSalesPeriod extends AdminSalesFigures {
+  /** Same length of time just before this period. */
+  previous: AdminSalesFigures;
+}
+
+export interface AdminDashboardOverview {
+  attention: AdminDashboardAttention;
+  sales: {
+    today: AdminSalesPeriod;
+    last7Days: AdminSalesPeriod;
+    thisMonth: AdminSalesPeriod;
+  };
+  codToCollect: { orderCount: number; amount: number };
+  recentOrders: AdminOrderListItem[];
+  generatedAt: string;
+}

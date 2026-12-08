@@ -19,10 +19,19 @@ export class AdminOrderController {
   list = async (req: Request, res: Response, next: NextFunction) => {
     try {
       const status = typeof req.query.status === 'string' ? req.query.status : undefined;
+      const paymentMethod =
+        typeof req.query.paymentMethod === 'string' ? req.query.paymentMethod : undefined;
+      const needsTracking = req.query.needsTracking === '1';
       const search = typeof req.query.q === 'string' ? req.query.q : undefined;
       const limit =
         typeof req.query.limit === 'string' ? Number.parseInt(req.query.limit, 10) : undefined;
-      const rows = await this.orderService.list({ status, search, limit });
+      const rows = await this.orderService.list({
+        status,
+        paymentMethod,
+        needsTracking,
+        search,
+        limit,
+      });
       res.json({ data: rows });
     } catch (error) {
       next(error);
