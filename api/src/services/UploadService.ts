@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { S3Client, PutObjectCommand } from '@aws-sdk/client-s3';
+import sharp from 'sharp';
 import { AppError } from '../lib/AppError';
 import { logger } from '../lib/logger';
 import { env } from '../config/env';
@@ -26,19 +27,70 @@ function getS3Client(): S3Client {
   });
 }
 
+/** Longest side, in pixels, an uploaded image is scaled down to. */
+const MAX_DIMENSION = 1600;
+const WEBP_QUALITY = 82;
+
+interface ProcessedImage {
+  buffer: Buffer;
+  contentType: string;
+  ext: string;
+}
+
+/**
+ * Images are served to visitors as stored (the site does not use an image
+ * optimizer), so shrink them here: fix phone-camera rotation, cap the longest
+ * side at MAX_DIMENSION and re-encode as WebP. GIFs are kept as-is so
+ * animations survive. A small image that WebP would not make smaller is kept
+ * in its original format.
+ */
+export async function processImage(input: Buffer, contentType: string): Promise<ProcessedImage> {
+  const type = contentType.toLowerCase();
+  const original: ProcessedImage = { buffer: input, contentType: type, ext: EXT_BY_MIME[type] ?? 'bin' };
+  if (type === 'image/gif') return original;
+
+  try {
+    const image = sharp(input, { failOn: 'error' });
+    const { width = 0, height = 0 } = await image.metadata();
+    const needsResize = Math.max(width, height) > MAX_DIMENSION;
+
+    const webp = await image
+      .rotate()
+      .resize({
+        width: MAX_DIMENSION,
+        height: MAX_DIMENSION,
+        fit: 'inside',
+        withoutEnlargement: true,
+      })
+      .webp({ quality: WEBP_QUALITY })
+      .toBuffer();
+
+    if (!needsResize && webp.length >= input.length) return original;
+    return { buffer: webp, contentType: 'image/webp', ext: 'webp' };
+  } catch (error) {
+    logger.warn({ error }, 'Uploaded image could not be decoded');
+    throw new AppError('This image could not be read. Try a different file.', 400);
+  }
+}
+
 export class UploadService {
   async uploadImage(input: ImageUploadInput): Promise<ImageUploadResult> {
-    const ext = EXT_BY_MIME[input.contentType.toLowerCase()] ?? 'bin';
-    const path = `${input.folder}/${new Date().toISOString().slice(0, 10)}/${randomUUID()}.${ext}`;
-
-    let buffer: Buffer;
+    let raw: Buffer;
     try {
-      buffer = Buffer.from(input.dataBase64, 'base64');
+      raw = Buffer.from(input.dataBase64, 'base64');
     } catch {
       throw new AppError('Invalid image data', 400);
     }
 
-    if (buffer.length === 0) throw new AppError('Empty image data', 400);
+    if (raw.length === 0) throw new AppError('Empty image data', 400);
+
+    const start = Date.now();
+    const { buffer, contentType, ext } = await processImage(raw, input.contentType);
+    logger.info(
+      { bytesIn: raw.length, bytesOut: buffer.length, contentType, ms: Date.now() - start },
+      'Image processed for upload'
+    );
+    const path = `${input.folder}/${new Date().toISOString().slice(0, 10)}/${randomUUID()}.${ext}`;
 
     const client = getS3Client();
 
@@ -48,7 +100,7 @@ export class UploadService {
           Bucket: env.S3_BUCKET,
           Key: path,
           Body: buffer,
-          ContentType: input.contentType,
+          ContentType: contentType,
         })
       );
     } catch (error) {
