@@ -277,7 +277,7 @@ export function CheckoutClient() {
       const qs = params.toString() ? `?${params}` : '';
       if (method === 'PAYHERE') {
         try {
-          const fields = await storefrontApi.startPayHere(orderNumber, token);
+          const fields = await storefrontApi.startPayHere(orderNumber, token, result.accessKey);
           submitPayHereForm(fields);
           return;
         } catch {
@@ -286,7 +286,11 @@ export function CheckoutClient() {
         }
       }
       if (method === 'BANK_TRANSFER') {
-        router.push(`/checkout/bank-transfer/${orderNumber}${qs}`);
+        // The key lets a guest (not logged in) load the bank details, and keeps
+        // working if they refresh or bookmark the page.
+        const bankParams = new URLSearchParams(params);
+        bankParams.set('key', result.accessKey);
+        router.push(`/checkout/bank-transfer/${orderNumber}?${bankParams}`);
         return;
       }
       router.push(`/checkout/success/${orderNumber}${qs}`);

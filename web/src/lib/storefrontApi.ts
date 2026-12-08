@@ -44,13 +44,22 @@ export const storefrontApi = {
   getOrder: (orderNumber: string, token: string | null) =>
     apiClient.get<Order>(`/api/v1/account/orders/${orderNumber}`, token),
 
-  startPayHere: (orderNumber: string, token: string | null) =>
+  /** `accessKey` (from checkout) lets a guest who is not logged in start payment. */
+  startPayHere: (orderNumber: string, token: string | null, accessKey?: string | null) =>
     apiClient.post<PayHereStartFields>(
-      `/api/v1/payments/payhere/start/${orderNumber}`,
+      `/api/v1/payments/payhere/start/${orderNumber}${keyQuery(accessKey)}`,
       {},
       token
     ),
 
-  getBankTransfer: (orderNumber: string, token: string | null) =>
-    apiClient.get<BankTransferInfo>(`/api/v1/payments/bank-transfer/${orderNumber}`, token),
+  /** `accessKey` (from checkout) lets a guest who is not logged in see the bank details. */
+  getBankTransfer: (orderNumber: string, token: string | null, accessKey?: string | null) =>
+    apiClient.get<BankTransferInfo>(
+      `/api/v1/payments/bank-transfer/${orderNumber}${keyQuery(accessKey)}`,
+      token
+    ),
 };
+
+function keyQuery(accessKey?: string | null): string {
+  return accessKey ? `?key=${encodeURIComponent(accessKey)}` : '';
+}

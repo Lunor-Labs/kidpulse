@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { env } from '../config/env';
 import { AppError } from '../lib/AppError';
 import { logger } from '../lib/logger';
+import { formatOrderNumber, generateOrderAccessKey } from '../lib/orderAccess';
 import { prisma } from '../lib/prisma';
 import type { AuthUser } from '../types/express';
 import type { CheckoutInput, CheckoutShippingInput } from '../types/accountSchemas';
@@ -89,12 +90,16 @@ export class OrderService {
     }
     await this.profileService.ensureProfile(effectiveUser);
 
-    const orderNumber = generateOrderNumber();
+    const accessKey = generateOrderAccessKey();
     try {
       const created = await prisma.$transaction(async (tx) => {
-        const order = await tx.order.create({
+        // The number comes from the orderSeq counter, which is only known once
+        // the row exists: insert under a placeholder, then rename inside the
+        // same transaction so the placeholder is never visible.
+        const draft = await tx.order.create({
           data: {
-            orderNumber,
+            orderNumber: `PENDING-${randomUUID()}`,
+            accessKey,
             userId: effectiveUser!.id,
             status: input.paymentMethod === 'COD' ? 'PENDING' : 'PENDING_PAYMENT',
             paymentMethod: input.paymentMethod,
@@ -131,6 +136,11 @@ export class OrderService {
               })),
             },
           },
+          select: { id: true, orderSeq: true },
+        });
+        const order = await tx.order.update({
+          where: { id: draft.id },
+          data: { orderNumber: formatOrderNumber(draft.orderSeq) },
           include: { items: { include: { product: { select: { slug: true } } } } },
         });
 
@@ -192,7 +202,7 @@ export class OrderService {
         logger.warn({ err }, 'Low-stock alert email failed');
       });
 
-      return { order: dto, createdAccount, emailVerificationSent };
+      return { order: dto, accessKey, createdAccount, emailVerificationSent };
     } catch (error) {
       logger.error({ error, userId: effectiveUser?.id }, 'Order creation failed');
       throw new AppError('Unable to place order', 500);
@@ -524,10 +534,4 @@ export class OrderService {
       updatedAt: row.updatedAt.toISOString(),
     };
   }
-}
-
-function generateOrderNumber(): string {
-  const rand = Math.random().toString(36).slice(2, 8).toUpperCase();
-  const ts = Date.now().toString(36).slice(-4).toUpperCase();
-  return `KP-${ts}${rand}`;
 }
