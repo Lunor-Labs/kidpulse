@@ -214,6 +214,8 @@ export interface CouponValidationDto {
 
 export interface CheckoutResultDto {
   order: OrderDto;
+  /** Lets the buyer open this order's payment pages without logging in. Only ever sent here. */
+  accessKey: string;
   createdAccount: boolean;
   emailVerificationSent: boolean;
 }

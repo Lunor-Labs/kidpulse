@@ -3,6 +3,13 @@ import { AppError } from '../lib/AppError';
 import { logger } from '../lib/logger';
 import { PayHereService } from '../services/PayHereService';
 import { prisma } from '../lib/prisma';
+import { canAccessOrder } from '../lib/orderAccess';
+
+/** The order's secret key, sent by the web app as `?key=` on guest payment pages. */
+function accessKeyFrom(req: Request): string | null {
+  const key = req.query.key;
+  return typeof key === 'string' && key.length > 0 ? key : null;
+}
 
 export class PaymentController {
   constructor(private payhere = new PayHereService()) {}
@@ -13,11 +20,10 @@ export class PaymentController {
       if (!orderNumber) throw new AppError('orderNumber required', 400);
       const order = await prisma.order.findUnique({
         where: { orderNumber },
-        select: { userId: true, shipEmail: true },
+        select: { userId: true, accessKey: true },
       });
-      if (!order) throw new AppError('Order not found', 404);
-      if (req.user && req.user.id !== order.userId) {
-        throw new AppError('Order does not belong to this user', 403);
+      if (!order || !canAccessOrder(order, req.user?.id ?? null, accessKeyFrom(req))) {
+        throw new AppError('Order not found', 404);
       }
       await prisma.order.update({
         where: { orderNumber },
@@ -53,14 +59,14 @@ export class PaymentController {
           shipEmail: true,
           paymentMethod: true,
           userId: true,
+          accessKey: true,
         },
       });
-      if (!order) throw new AppError('Order not found', 404);
+      if (!order || !canAccessOrder(order, req.user?.id ?? null, accessKeyFrom(req))) {
+        throw new AppError('Order not found', 404);
+      }
       if (order.paymentMethod !== 'BANK_TRANSFER') {
         throw new AppError('Order is not a bank-transfer order', 400);
-      }
-      if (req.user && req.user.id !== order.userId) {
-        throw new AppError('Order does not belong to this user', 403);
       }
       const settings = await prisma.adminSettings.findUnique({ where: { id: 'singleton' } });
       res.json({

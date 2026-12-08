@@ -16,6 +16,7 @@ export function BankTransferClient({ orderNumber }: { orderNumber: string }) {
   const hydrated = useAuthStore((s) => s.hydrated);
   const searchParams = useSearchParams();
   const isNewAccount = searchParams.get('newAccount') === '1';
+  const accessKey = searchParams.get('key');
   const [info, setInfo] = useState<BankTransferInfo | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -23,7 +24,7 @@ export function BankTransferClient({ orderNumber }: { orderNumber: string }) {
     if (!hydrated) return;
     let ignore = false;
     storefrontApi
-      .getBankTransfer(orderNumber, token)
+      .getBankTransfer(orderNumber, token, accessKey)
       .then((data) => {
         if (!ignore) setInfo(data);
       })
@@ -33,7 +34,7 @@ export function BankTransferClient({ orderNumber }: { orderNumber: string }) {
     return () => {
       ignore = true;
     };
-  }, [orderNumber, token, hydrated]);
+  }, [orderNumber, token, hydrated, accessKey]);
 
   if (error) {
     return (

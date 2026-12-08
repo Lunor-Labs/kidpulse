@@ -212,6 +212,10 @@ model ProductBanner {
 model Order {
   id               String              @id @default(cuid())
   orderNumber      String              @unique
+  /// Database counter behind the customer-facing number: KP-<orderSeq>, from 10001.
+  orderSeq         Int                 @unique @default(autoincrement())
+  /// Secret code that lets a guest open this order's payment pages. Null on orders placed before it existed.
+  accessKey        String?             @unique
   userId           String
   user             UserProfile         @relation(fields: [userId], references: [id])
   status           String              @default("PENDING_PAYMENT")
