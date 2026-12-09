@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { toast } from 'sonner';
 import { apiClient } from '@/lib/apiClient';
+import { submitPayHereForm } from '@/lib/payhere';
 import { storefrontApi } from '@/lib/storefrontApi';
 import { useAuthStore } from '@/stores/authStore';
 import { useCartStore } from '@/stores/cartStore';
@@ -14,7 +15,6 @@ import type {
   CheckoutInput,
   CheckoutResult,
   CouponValidation,
-  PayHereStartFields,
   PaymentMethod,
 } from '@/types/catalog';
 
@@ -22,25 +22,6 @@ declare global {
   interface Window {
     fbq?: (...args: unknown[]) => void;
   }
-}
-
-function submitPayHereForm(fields: PayHereStartFields): void {
-  const form = document.createElement('form');
-  form.method = 'POST';
-  form.action = fields.action;
-  form.style.display = 'none';
-  const entries: Array<[string, string]> = Object.entries(fields).filter(
-    ([key]) => key !== 'action'
-  ) as Array<[string, string]>;
-  for (const [key, value] of entries) {
-    const input = document.createElement('input');
-    input.type = 'hidden';
-    input.name = key;
-    input.value = value;
-    form.appendChild(input);
-  }
-  document.body.appendChild(form);
-  form.submit();
 }
 
 interface ShippingForm {
@@ -162,7 +143,15 @@ export function CheckoutClient() {
           setCoupon(result.coupon);
         }
       })
-      .catch(() => { })
+      .catch((err: unknown) => {
+        // A coupon that stopped applying (e.g. the user just logged in and
+        // has used it already) makes the preview fail: drop it and say why,
+        // instead of failing later at Place order.
+        if (coupon) {
+          setCoupon(null);
+          setCouponError(err instanceof Error ? err.message : 'This coupon no longer applies');
+        }
+      })
       .finally(() => setPreviewLoading(false));
   }, [items, token, coupon?.code]);
 
@@ -170,10 +159,28 @@ export function CheckoutClient() {
     if (!hydrated || !token) return;
     apiClient
       .get<Address[]>('/api/v1/account/addresses', token)
-      .then((data) => {
+      .then(async (data) => {
         setAddresses(data);
         const def = data.find((a) => a.isDefault) ?? data[0];
-        if (def) setSelectedAddressId(def.id);
+        if (def) {
+          setSelectedAddressId(def.id);
+          return;
+        }
+        // No saved address yet: pre-fill from the customer's latest order so a
+        // returning customer does not retype everything.
+        const [latest] = await storefrontApi.listOrders(token);
+        if (!latest) return;
+        const s = latest.ship;
+        setShipping((prev) => ({
+          ...prev,
+          fullName: prev.fullName || s.fullName,
+          phone: prev.phone || s.phone,
+          addressLine1: prev.addressLine1 || s.addressLine1,
+          addressLine2: prev.addressLine2 || (s.addressLine2 ?? ''),
+          city: prev.city || s.city,
+          district: prev.district || s.district,
+          postalCode: prev.postalCode || (s.postalCode ?? ''),
+        }));
       })
       .catch(() => { });
   }, [token, hydrated]);
@@ -196,7 +203,7 @@ export function CheckoutClient() {
       return;
     }
     try {
-      const result = await storefrontApi.validateCoupon({ code, subtotal });
+      const result = await storefrontApi.validateCoupon({ code, subtotal }, token);
       setCoupon(result);
       toast.success(`Coupon applied: −${formatLKR(result.discountAmount)}`);
     } catch (err) {
@@ -280,8 +287,14 @@ export function CheckoutClient() {
           const fields = await storefrontApi.startPayHere(orderNumber, token, result.accessKey);
           submitPayHereForm(fields);
           return;
-        } catch {
-          router.push(`/checkout/failed/${orderNumber}${qs}`);
+        } catch (payErr) {
+          // Keep the reason so the failed page can show it instead of a generic message.
+          const failParams = new URLSearchParams(params);
+          failParams.set(
+            'reason',
+            payErr instanceof Error ? payErr.message : 'The payment could not be started'
+          );
+          router.push(`/checkout/failed/${orderNumber}?${failParams}`);
           return;
         }
       }

@@ -27,8 +27,9 @@ export const storefrontApi = {
   placeOrder: (body: CheckoutInput, token: string | null) =>
     apiClient.post<CheckoutResult>('/api/v1/checkout', body, token),
 
-  validateCoupon: (body: { code: string; subtotal: number }) =>
-    apiClient.post<CouponValidation>('/api/v1/checkout/validate-coupon', body),
+  /** Pass the token so a logged-in customer's own past use of the coupon is checked. */
+  validateCoupon: (body: { code: string; subtotal: number }, token?: string | null) =>
+    apiClient.post<CouponValidation>('/api/v1/checkout/validate-coupon', body, token),
 
   previewCart: (
     body: { items: Array<{ productId: string; variantId?: string | null; quantity: number }>; couponCode?: string | null },

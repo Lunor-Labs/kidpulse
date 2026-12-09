@@ -202,9 +202,19 @@ export class PromotionsService {
       throw new AppError('Coupon usage limit reached', 400);
     }
     if (coupon.perCustomerLimit && userId) {
-      const used = await prisma.couponRedemption.count({
+      // A cancelled or failed order gives the coupon back to the customer.
+      const redemptions = await prisma.couponRedemption.findMany({
         where: { couponId: coupon.id, userId },
+        select: { orderId: true },
       });
+      const used = redemptions.length
+        ? await prisma.order.count({
+            where: {
+              id: { in: redemptions.map((r) => r.orderId) },
+              status: { notIn: ['CANCELLED', 'FAILED'] },
+            },
+          })
+        : 0;
       if (used >= coupon.perCustomerLimit) {
         throw new AppError('You have already used this coupon', 400);
       }

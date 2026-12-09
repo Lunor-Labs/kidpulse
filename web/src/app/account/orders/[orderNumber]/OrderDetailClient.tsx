@@ -5,6 +5,8 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { storefrontApi } from '@/lib/storefrontApi';
 import { useCourierTracking } from '@/hooks/useCourierTracking';
+import { canPayOnline } from '@/lib/payhere';
+import { PayNowCard } from '@/components/features/orders/PayNowCard';
 import { CourierTrackingStatus } from '@/components/features/orders/CourierTrackingStatus';
 import { useAuthStore } from '@/stores/authStore';
 import type { Order } from '@/types/catalog';
@@ -116,6 +118,15 @@ export function OrderDetailClient({ orderNumber }: { orderNumber: string }) {
           {order.paymentStatus}
         </span>
       </div>
+
+      {canPayOnline(order) && (
+        <PayNowCard
+          orderNumber={order.orderNumber}
+          total={formatLKR(order.total)}
+          attemptsUsed={order.paymentAttempts ?? 0}
+          token={token}
+        />
+      )}
 
       <div className="rounded-[14px] border border-brand-line bg-white p-4">
         <h3 className="mb-3 font-semibold text-brand-ink">Items</h3>
