@@ -4,38 +4,18 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { storefrontApi } from '@/lib/storefrontApi';
 import { useAuthStore } from '@/stores/authStore';
-import type { Order, PayHereStartFields } from '@/types/catalog';
+import { MAX_PAYHERE_ATTEMPTS, submitPayHereForm } from '@/lib/payhere';
+import type { Order } from '@/types/catalog';
 
-const MAX_ATTEMPTS = 3;
+const MAX_ATTEMPTS = MAX_PAYHERE_ATTEMPTS;
 
-function submitPayHereForm(fields: PayHereStartFields): void {
-  const form = document.createElement('form');
-  form.method = 'POST';
-  form.action = fields.action;
-  form.style.display = 'none';
-
-  const entries = Object.entries(fields).filter(
-    ([key]) => key !== 'action'
-  ) as Array<[string, string]>;
-
-  for (const [key, value] of entries) {
-    const input = document.createElement('input');
-    input.type = 'hidden';
-    input.name = key;
-    input.value = value;
-    form.appendChild(input);
-  }
-
-  document.body.appendChild(form);
-  form.submit();
-}
-
-export function FailedClient({ orderNumber }: { orderNumber: string }) {
+export function FailedClient({ orderNumber, reason }: { orderNumber: string; reason: string | null }) {
   const token = useAuthStore((s) => s.accessToken);
   const hydrated = useAuthStore((s) => s.hydrated);
 
   const [order, setOrder] = useState<Order | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  // `reason` is why checkout could not start the payment, passed in the URL.
+  const [error, setError] = useState<string | null>(reason);
   const [retrying, setRetrying] = useState(false);
 
   useEffect(() => {

@@ -15,6 +15,9 @@ checkoutRouter.post(
 );
 checkoutRouter.post(
   '/validate-coupon',
+  // optionalAuth so a logged-in customer's own usage is checked on Apply,
+  // not only later when they place the order.
+  optionalAuth,
   validateBody(couponValidateSchema),
   controller.validateCoupon
 );

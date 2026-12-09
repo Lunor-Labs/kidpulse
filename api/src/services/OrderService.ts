@@ -194,6 +194,12 @@ export class OrderService {
           .catch(() => undefined);
       }
 
+      if (!input.addressId && input.shippingAddress) {
+        await this.saveCheckoutAddress(effectiveUser!.id, shipping).catch((err) => {
+          logger.warn({ err }, 'Saving checkout address failed');
+        });
+      }
+
       const dto = this.toDto(created as FullOrderRow);
       await this.sendPostCheckoutEmails(dto, createdAccount).catch((err) => {
         logger.warn({ err }, 'Post-checkout email failed');
@@ -388,6 +394,43 @@ export class OrderService {
       };
     }
     throw new AppError('Shipping address is required', 400);
+  }
+
+  /**
+   * Adds an address typed at checkout to the customer's address book, so the
+   * next checkout can pick it instead of retyping. Skips one already saved
+   * (same street, city and phone); the first saved address becomes default.
+   */
+  private async saveCheckoutAddress(
+    userId: string,
+    shipping: Awaited<ReturnType<OrderService['resolveShipping']>>
+  ): Promise<void> {
+    const existing = await prisma.address.findMany({
+      where: { userId },
+      select: { addressLine1: true, city: true, phone: true },
+    });
+    const norm = (v: string) => v.trim().toLowerCase().replace(/\s+/g, ' ');
+    const duplicate = existing.some(
+      (a) =>
+        norm(a.addressLine1) === norm(shipping.addressLine1) &&
+        norm(a.city) === norm(shipping.city) &&
+        norm(a.phone) === norm(shipping.phone)
+    );
+    if (duplicate) return;
+    await prisma.address.create({
+      data: {
+        userId,
+        fullName: shipping.fullName,
+        phone: shipping.phone,
+        addressLine1: shipping.addressLine1,
+        addressLine2: shipping.addressLine2 ?? null,
+        city: shipping.city,
+        district: shipping.district,
+        postalCode: shipping.postalCode ?? null,
+        country: shipping.country ?? 'Sri Lanka',
+        isDefault: existing.length === 0,
+      },
+    });
   }
 
   private async autoProvisionAccount(

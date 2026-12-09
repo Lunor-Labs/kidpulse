@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import { canPayOnline } from '@/lib/payhere';
 import { storefrontApi } from '@/lib/storefrontApi';
 import { useAuthStore } from '@/stores/authStore';
 import type { Order } from '@/types/catalog';
@@ -100,6 +101,14 @@ export function OrdersListClient() {
               {STATUS_LABELS[order.status] ?? order.status}
             </span>
             <span className="font-semibold text-brand-ink">{formatLKR(order.total)}</span>
+            {canPayOnline(order) && (
+              <Link
+                href={`/account/orders/${order.orderNumber}`}
+                className="rounded-full bg-brand-indigo px-4 py-1.5 text-[0.8rem] font-semibold text-white hover:bg-brand-indigo/90"
+              >
+                Pay now
+              </Link>
+            )}
           </div>
         </li>
       ))}
