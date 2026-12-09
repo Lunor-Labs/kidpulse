@@ -10,6 +10,14 @@ import type {
   AdminOrderStatusEventDto,
 } from '../types/adminOrderDto';
 import { EmailService } from './EmailService';
+import { returnOrderStock } from './OrderStockService';
+import type { Prisma } from '@prisma/client';
+
+/** Admin's note and the automatic stock note, as one history line. */
+function joinNotes(adminNote: string | null | undefined, stockNote: string | null): string | null {
+  const parts = [adminNote?.trim(), stockNote].filter((p): p is string => Boolean(p));
+  return parts.length ? parts.join(' · ') : null;
+}
 
 export const ORDER_STATUSES = [
   'PENDING',
@@ -138,6 +146,22 @@ export class AdminOrderService {
     return this.toDetailDto(row);
   }
 
+  /**
+   * Changes status only if the order is still in `expectedStatus`, so two
+   * admins acting at once cannot both apply the change (and return stock twice).
+   */
+  private async moveStatusOrThrow(
+    tx: Prisma.TransactionClient,
+    id: string,
+    expectedStatus: string,
+    data: Prisma.OrderUpdateManyMutationInput
+  ): Promise<void> {
+    const { count } = await tx.order.updateMany({ where: { id, status: expectedStatus }, data });
+    if (count === 0) {
+      throw new AppError('This order was just changed by someone else. Reload and try again.', 409);
+    }
+  }
+
   private async loadOrThrow(id: string) {
     const row = await prisma.order.findUnique({ where: { id } });
     if (!row) throw new AppError('Order not found', 404);
@@ -159,22 +183,20 @@ export class AdminOrderService {
     if (!isValidTransition(row.status, to)) {
       throw new AppError(`Cannot move order from ${row.status} to ${to}`, 400);
     }
-    await prisma.$transaction([
-      prisma.order.update({
-        where: { id },
-        data: { status: to },
-      }),
-      prisma.orderStatusEvent.create({
+    await prisma.$transaction(async (tx) => {
+      await this.moveStatusOrThrow(tx, id, row.status, { status: to });
+      const stockNote = to === 'CANCELLED' ? await returnOrderStock(tx, id, row.status) : null;
+      await tx.orderStatusEvent.create({
         data: {
           orderId: id,
           fromStatus: row.status,
           toStatus: to,
           actorType: 'ADMIN',
           actorId: actor.id,
-          note: note?.trim() ? note.trim() : null,
+          note: joinNotes(note, stockNote),
         },
-      }),
-    ]);
+      });
+    });
     await this.emailService
       .sendStatusChange(row.shipEmail, {
         orderNumber: row.orderNumber,
@@ -324,22 +346,23 @@ export class AdminOrderService {
     if (row.status === 'CANCELLED') {
       throw new AppError('Order is already cancelled', 400);
     }
-    await prisma.$transaction([
-      prisma.order.update({
-        where: { id },
-        data: { paymentStatus: 'FAILED', status: 'CANCELLED' },
-      }),
-      prisma.orderStatusEvent.create({
+    await prisma.$transaction(async (tx) => {
+      await this.moveStatusOrThrow(tx, id, row.status, {
+        paymentStatus: 'FAILED',
+        status: 'CANCELLED',
+      });
+      const stockNote = await returnOrderStock(tx, id, row.status);
+      await tx.orderStatusEvent.create({
         data: {
           orderId: id,
           fromStatus: row.status,
           toStatus: 'CANCELLED',
           actorType: 'ADMIN',
           actorId: actor.id,
-          note: note?.trim() ? note.trim() : 'Bank transfer cancelled by admin',
+          note: joinNotes(note?.trim() ? note : 'Bank transfer cancelled by admin', stockNote),
         },
-      }),
-    ]);
+      });
+    });
     await this.emailService
       .sendStatusChange(row.shipEmail, {
         orderNumber: row.orderNumber,
