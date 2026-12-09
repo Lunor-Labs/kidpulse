@@ -243,6 +243,8 @@ model Order {
   shipCountry      String              @default("Sri Lanka")
   notes            String?
   trackingNumber   String?
+  /// Set when a cancellation put this order's items back in stock, so it can only happen once.
+  stockReturnedAt  DateTime?
   items            OrderItem[]
   payments         Payment[]
   statusEvents     OrderStatusEvent[]
@@ -319,6 +321,10 @@ model OrderItem {
   quantity  Int
   lineTotal Decimal         @db.Decimal(10, 2)
   stageOptionIds String[]        @default([])
+  /// Character stock this line took at checkout: [{ optionId, quantity }] with the
+  /// total for the line (per-pack count × packs). Returned as-is if the order is
+  /// cancelled. Null on lines placed before it was recorded.
+  stageStockTaken Json?
   createdAt DateTime        @default(now())
 
   @@index([orderId])

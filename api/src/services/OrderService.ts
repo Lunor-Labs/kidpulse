@@ -133,6 +133,8 @@ export class OrderService {
                 lineTotal: item.lineTotal,
                 // Store flat list of optionIds for record-keeping
                 stageOptionIds: item.stageSelections?.map((s) => s.optionId) ?? [],
+                // Exactly what is taken from character stock below; a cancellation returns it.
+                stageStockTaken: item.stageStockTaken ?? undefined,
               })),
             },
           },
@@ -173,15 +175,13 @@ export class OrderService {
           });
         }
 
-        // ✅ Multi-stage stock decrement — per character, per quantity selected
+        // Multi-stage stock decrement: per character, per-pack count × packs
         for (const item of priced.items) {
-          if (item.stageSelections && item.stageSelections.length > 0) {
-            for (const sel of item.stageSelections) {
-              await tx.variantStageOption.update({
-                where: { id: sel.optionId },
-                data: { stockQuantity: { decrement: sel.quantity } },
-              });
-            }
+          for (const taken of item.stageStockTaken ?? []) {
+            await tx.variantStageOption.update({
+              where: { id: taken.optionId },
+              data: { stockQuantity: { decrement: taken.quantity } },
+            });
           }
         }
 
@@ -269,6 +269,14 @@ export class OrderService {
         })
       : [];
     const stageOptionsMap = new Map(stageOptions.map((opt) => [opt.id, opt]));
+    // Units of each character the whole cart needs: per-pack count × packs,
+    // summed across lines, so two lines sharing a character cannot oversell it.
+    const stageNeed = new Map<string, number>();
+    for (const i of items) {
+      for (const sel of i.stageSelections ?? []) {
+        stageNeed.set(sel.optionId, (stageNeed.get(sel.optionId) ?? 0) + sel.quantity * i.quantity);
+      }
+    }
 
     let subtotal = 0;
     const priced = items.map((input) => {
@@ -304,7 +312,7 @@ export class OrderService {
           if (!opt) {
             throw new AppError(`A selected character for "${product.name}" is no longer available`, 400);
           }
-          if (opt.stockQuantity < sel.quantity) {
+          if (opt.stockQuantity < (stageNeed.get(sel.optionId) ?? sel.quantity)) {
             throw new AppError(
               `Only ${opt.stockQuantity} left of "${opt.label}" for "${product.name}"`,
               400
@@ -341,6 +349,9 @@ export class OrderService {
         productId: product.id,
         variantId: variant?.id ?? null,
         stageSelections,
+        stageStockTaken: stageSelections?.length
+          ? stageSelections.map((s) => ({ optionId: s.optionId, quantity: s.quantity * input.quantity }))
+          : null,
         categoryId: product.categoryId,
         name: displayName,
         sku: variant?.sku ?? product.sku,
