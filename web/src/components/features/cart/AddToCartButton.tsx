@@ -9,7 +9,7 @@ import type { Product } from '@/types/catalog';
 export function AddToCartButton({ product }: { product: Product }) {
   const router = useRouter();
   const addItem = useCartStore((s) => s.addItem);
-  const hasVariants = (product.variants?.length ?? 0) > 0;
+  const hasVariants = (product.variants?.length ?? 0) > 0 || product.isPersonalizable === true;
 
   const handleAdd = () => {
     if (hasVariants) {

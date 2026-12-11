@@ -3,6 +3,7 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { useSyncExternalStore } from 'react';
+import { GiftCardSummary } from '@/components/features/gift-cards/GiftCardSummary';
 import { selectItemCount, useCartStore } from '@/stores/cartStore';
 
 function useHasHydrated(): boolean {
@@ -94,6 +95,7 @@ export function CartPageClient() {
                 <div className="text-[0.85rem] text-brand-ink-soft">
                   {formatLKR(item.price)} each
                 </div>
+                {item.giftCard && <GiftCardSummary card={item.giftCard} />}
               </div>
               <div className="flex items-center gap-2">
                 <button

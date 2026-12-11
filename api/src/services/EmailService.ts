@@ -10,7 +10,8 @@ export interface OrderEmailContext {
   discountAmount: number;
   shippingAmount: number;
   currency: string;
-  items: Array<{ name: string; quantity: number; lineTotal: number }>;
+  /** `details` are extra lines under the name, such as a gift card's wording. */
+  items: Array<{ name: string; quantity: number; lineTotal: number; details?: string[] }>;
   ship: {
     fullName: string;
     phone: string;
@@ -77,7 +78,9 @@ function itemsTable(ctx: OrderEmailContext): string {
   const rows = ctx.items
     .map(
       (item) =>
-        `<tr><td style="padding:6px 0">${escapeHtml(item.name)} × ${item.quantity}</td>
+        `<tr><td style="padding:6px 0">${escapeHtml(item.name)} × ${item.quantity}${(item.details ?? [])
+          .map((line) => `<br><span style="font-size:12px;color:#8b8899">${escapeHtml(line)}</span>`)
+          .join('')}</td>
       <td style="padding:6px 0;text-align:right">${fmt(item.lineTotal, ctx.currency)}</td></tr>`
     )
     .join('');

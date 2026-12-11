@@ -108,6 +108,7 @@ function toDto(
         ? null
         : Number((p as any).shippingCost),
     hasMultiStageVariants: (p as any).hasMultiStageVariants ?? false,
+    isPersonalizable: p.isPersonalizable,
     variantStages: ((p as any).variantStages ?? []).map(mapStage),
   };
 }
@@ -210,6 +211,7 @@ export class ProductService {
         isFeatured: input.isFeatured ?? false,
         isBestSeller: input.isBestSeller ?? false,
         isActive: input.isActive ?? true,
+        isPersonalizable: input.isPersonalizable ?? false,
         metaTitle: input.metaTitle ?? null,
         metaDescription: input.metaDescription ?? null,
         categoryId: input.categoryId,
@@ -258,6 +260,7 @@ export class ProductService {
         isFeatured: input.isFeatured ?? existing.isFeatured,
         isBestSeller: input.isBestSeller ?? existing.isBestSeller,
         isActive: input.isActive ?? existing.isActive,
+        isPersonalizable: input.isPersonalizable ?? existing.isPersonalizable,
         metaTitle: input.metaTitle ?? null,
         metaDescription: input.metaDescription ?? null,
         categoryId: input.categoryId,

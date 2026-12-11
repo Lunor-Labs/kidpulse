@@ -2,6 +2,9 @@
 
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
+import { GiftCardDesigner } from '@/components/features/gift-cards/GiftCardDesigner';
+import { GuestCount } from '@/components/features/gift-cards/GuestCount';
+import { useGiftCardDraft } from '@/hooks/useGiftCardDraft';
 import { useCartStore } from '@/stores/cartStore';
 import { VariantSelector } from './VariantSelector';
 import { QuantitySelector } from './QuantitySelector';
@@ -56,6 +59,9 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
   const [quantity, setQuantity] = useState(1);
   const [selectedStage1Option, setSelectedStage1Option] = useState<VariantStageOption | null>(null);
 
+  const isPersonalizable = product.isPersonalizable === true && !hasMultiStage;
+  const giftCardState = useGiftCardDraft();
+
   let activePrice = product.price;
   let activeCompareAt = product.compareAtPrice;
   let activeStock = product.stockQuantity;
@@ -95,6 +101,12 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
   }, [product.id, product.name, product.category.name, product.price]);
 
   const handleAddToCart = () => {
+    const giftCard = isPersonalizable ? giftCardState.submit() : null;
+    if (isPersonalizable && !giftCard) {
+      toast.error('Please finish your thank-you card first');
+      document.getElementById('gift-card-title')?.scrollIntoView({ behavior: 'smooth' });
+      return;
+    }
     if (hasMultiStage && pendingPacks.length > 0) {
       for (const pack of pendingPacks) {
         addItem(
@@ -139,6 +151,7 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
           price: activePrice,
           imageUrl: selectedVariant?.imageUrl ?? product.images[0]?.url ?? null,
           shippingCost: product.shippingCost ?? null,
+          giftCard,
         },
         quantity
       );
@@ -155,6 +168,7 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
       });
 
       toast.success(`${product.name} added to cart!`);
+      if (giftCard) giftCardState.reset();
     }
     setQuantity(1);
   };
@@ -246,16 +260,31 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
         </div>
       ) : hasVariants ? (
         <VariantSelector
+          title={isPersonalizable ? 'Choose the gift' : undefined}
           variants={variants}
           selectedVariantId={selectedVariant?.id ?? null}
           onSelect={(v) => {
             setSelectedVariant(v);
-            setQuantity(1);
+            // Keep the guest count when a parent compares gifts.
+            setQuantity((q) => (isPersonalizable ? Math.max(1, Math.min(q, v.stockQuantity)) : 1));
           }}
         />
       ) : null}
 
-      {!isOutOfStock && !hasMultiStage && (
+      {!isOutOfStock && isPersonalizable && (
+        <>
+          <GuestCount
+            quantity={quantity}
+            stock={activeStock}
+            unitPrice={activePrice}
+            productName={product.name}
+            onChange={setQuantity}
+          />
+          <GiftCardDesigner state={giftCardState} productName={product.name} />
+        </>
+      )}
+
+      {!isOutOfStock && !hasMultiStage && !isPersonalizable && (
         <QuantitySelector
           quantity={quantity}
           maxQuantity={Math.min(activeStock, 10)}

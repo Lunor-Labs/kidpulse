@@ -1,5 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import { sameGiftCard } from '@/lib/giftCard';
+import type { GiftCard } from '@/types/catalog';
 
 export interface StageSelection {
   optionId: string;
@@ -18,6 +20,8 @@ export interface CartItem {
   imageUrl: string | null;
   quantity: number;
   shippingCost: number | null;
+  /** Thank-you card for return gifts; missing on everything else. */
+  giftCard?: GiftCard | null;
 }
 
 function generateCartKey(): string {
@@ -66,8 +70,10 @@ export const useCartStore = create<CartState>()(
           const variantId = item.variantId ?? null;
           const stage1OptionId = item.stage1OptionId ?? null;
           const stageSelections = item.stageSelections ?? null;
-          const existing = state.items.find((i) =>
-            sameLine(i, item.productId, variantId, stage1OptionId, stageSelections)
+          const existing = state.items.find(
+            (i) =>
+              sameLine(i, item.productId, variantId, stage1OptionId, stageSelections) &&
+              sameGiftCard(i.giftCard, item.giftCard)
           );
           if (existing) {
             return {

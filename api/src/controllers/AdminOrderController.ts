@@ -1,6 +1,7 @@
 import { NextFunction, Request, Response } from 'express';
 import { AppError } from '../lib/AppError';
 import { AdminOrderService } from '../services/AdminOrderService';
+import { GiftCardPdfService } from '../services/GiftCardPdfService';
 import { InvoiceService } from '../services/InvoiceService';
 import { courierTrackingService } from '../services/CourierTrackingService';
 import type {
@@ -13,7 +14,8 @@ export class AdminOrderController {
   constructor(
     private orderService = new AdminOrderService(),
     private invoiceService = new InvoiceService(),
-    private trackingService = courierTrackingService
+    private trackingService = courierTrackingService,
+    private giftCardPdfService = new GiftCardPdfService()
   ) {}
 
   list = async (req: Request, res: Response, next: NextFunction) => {
@@ -133,6 +135,15 @@ export class AdminOrderController {
         `inline; filename="packing-slip-${order.orderNumber}.pdf"`
       );
       this.invoiceService.streamPackingSlip(order, res);
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  giftCards = async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const order = await this.orderService.getForInvoice(req.params.orderNumber);
+      this.giftCardPdfService.streamCards(order, res);
     } catch (error) {
       next(error);
     }

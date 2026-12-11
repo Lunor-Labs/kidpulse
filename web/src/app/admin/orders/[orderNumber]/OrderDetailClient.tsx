@@ -4,9 +4,11 @@ import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { AccountCard } from '@/components/features/account/AccountCard';
+import { GiftCardSummary } from '@/components/features/gift-cards/GiftCardSummary';
 import { CourierTrackingStatus } from '@/components/features/orders/CourierTrackingStatus';
 import { useCourierTracking } from '@/hooks/useCourierTracking';
 import { adminApi } from '@/lib/adminApi';
+import { formatPartyDate } from '@/lib/giftCardDesigns';
 import { ORDER_STATUS_LABEL, ORDER_STATUS_TONE } from '@/lib/orderStatus';
 import { useAuthStore } from '@/stores/authStore';
 import type {
@@ -132,7 +134,7 @@ export function OrderDetailClient({ orderNumber }: { orderNumber: string }) {
     );
   }
 
-  async function handlePdf(kind: 'invoice' | 'packing-slip') {
+  async function handlePdf(kind: 'invoice' | 'packing-slip' | 'cards') {
     if (!order) return;
     setBusy(kind);
     try {
@@ -184,6 +186,16 @@ export function OrderDetailClient({ orderNumber }: { orderNumber: string }) {
             >
               {busy === 'packing-slip' ? 'Opening…' : 'Packing slip PDF'}
             </button>
+            {order.items.some((item) => item.giftCard) && (
+              <button
+                type="button"
+                onClick={() => handlePdf('cards')}
+                disabled={busy === 'cards'}
+                className="rounded-full bg-brand-berry px-4 py-2 text-[0.84rem] font-semibold text-white hover:bg-brand-berry/90 disabled:opacity-60"
+              >
+                {busy === 'cards' ? 'Opening…' : 'Print cards'}
+              </button>
+            )}
           </div>
         }
       >
@@ -346,6 +358,14 @@ export function OrderDetailClient({ orderNumber }: { orderNumber: string }) {
                             </span>
                           ))}
                         </div>
+                      )}
+                      {item.giftCard && (
+                        <>
+                          <p className="mt-2 text-[0.82rem] font-bold text-brand-berry">
+                            Party on {formatPartyDate(item.giftCard.partyDate)}
+                          </p>
+                          <GiftCardSummary card={item.giftCard} />
+                        </>
                       )}
                     </td>
                     <td className="px-3 py-3">{item.quantity}</td>

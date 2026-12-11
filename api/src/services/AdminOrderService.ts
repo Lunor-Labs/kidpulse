@@ -1,5 +1,6 @@
 import { env } from '../config/env';
 import { AppError } from '../lib/AppError';
+import { parseStoredGiftCard } from '../lib/giftCard';
 import { logger } from '../lib/logger';
 import { prisma } from '../lib/prisma';
 import type { AuthUser } from '../types/express';
@@ -419,6 +420,7 @@ export class AdminOrderService {
       price: unknown;
       quantity: number;
       lineTotal: unknown;
+      giftCard: unknown;
     }>;
     payments: Array<{
       id: string;
@@ -494,6 +496,7 @@ export class AdminOrderService {
         price: Number(item.price),
         quantity: item.quantity,
         lineTotal: Number(item.lineTotal),
+        giftCard: parseStoredGiftCard(item.giftCard),
       })),
       payments,
       statusEvents: events,

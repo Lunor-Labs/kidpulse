@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { env } from '../config/env';
 import { AppError } from '../lib/AppError';
 import { logger } from '../lib/logger';
+import { assertGiftCardRules, giftCardSummary, parseStoredGiftCard } from '../lib/giftCard';
 import { formatOrderNumber, generateOrderAccessKey } from '../lib/orderAccess';
 import { prisma } from '../lib/prisma';
 import type { AuthUser } from '../types/express';
@@ -26,6 +27,7 @@ export class OrderService {
   ): Promise<CheckoutResultDto> {
     const shipping = await this.resolveShipping(user, input);
     const priced = await this.priceItems(input.items);
+    assertGiftCardRules(priced.items, input.paymentMethod);
 
     const adminSettings = await prisma.adminSettings.findUnique({
       where: { id: 'singleton' },
@@ -135,6 +137,7 @@ export class OrderService {
                 stageOptionIds: item.stageSelections?.map((s) => s.optionId) ?? [],
                 // Exactly what is taken from character stock below; a cancellation returns it.
                 stageStockTaken: item.stageStockTaken ?? undefined,
+                giftCard: item.giftCard ?? undefined,
               })),
             },
           },
@@ -277,6 +280,12 @@ export class OrderService {
         stageNeed.set(sel.optionId, (stageNeed.get(sel.optionId) ?? 0) + sel.quantity * i.quantity);
       }
     }
+    // The same goes for plain stock: one gift with two different cards is two lines.
+    const stockKey = (i: CheckoutInput['items'][number]) => `${i.productId}:${i.variantId ?? ''}`;
+    const stockNeed = new Map<string, number>();
+    for (const i of items) {
+      stockNeed.set(stockKey(i), (stockNeed.get(stockKey(i)) ?? 0) + i.quantity);
+    }
 
     let subtotal = 0;
     const priced = items.map((input) => {
@@ -335,7 +344,7 @@ export class OrderService {
         : stageLabel
         ? `${product.name} (${stageLabel})`
         : product.name;
-      if (!stageSelections?.length && availableStock < input.quantity) {
+      if (!stageSelections?.length && availableStock < (stockNeed.get(stockKey(input)) ?? input.quantity)) {
         throw new AppError(`Only ${availableStock} left of "${displayName}"`, 400);
       }
 
@@ -353,6 +362,9 @@ export class OrderService {
           ? stageSelections.map((s) => ({ optionId: s.optionId, quantity: s.quantity * input.quantity }))
           : null,
         categoryId: product.categoryId,
+        productName: product.name,
+        isPersonalizable: product.isPersonalizable,
+        giftCard: input.giftCard ?? null,
         name: displayName,
         sku: variant?.sku ?? product.sku,
         imageUrl: variant?.imageUrl ?? product.images[0]?.url ?? null,
@@ -508,6 +520,7 @@ export class OrderService {
         name: item.name,
         quantity: item.quantity,
         lineTotal: item.lineTotal,
+        details: item.giftCard ? giftCardSummary(item.giftCard) : [],
       })),
       ship: order.ship,
       webBaseUrl: env.WEB_BASE_URL,
@@ -583,6 +596,7 @@ export class OrderService {
         quantity: item.quantity,
         lineTotal: Number(item.lineTotal),
         stageOptionIds: item.stageOptionIds ?? [],
+        giftCard: parseStoredGiftCard(item.giftCard),
       })),
       createdAt: row.createdAt.toISOString(),
       updatedAt: row.updatedAt.toISOString(),

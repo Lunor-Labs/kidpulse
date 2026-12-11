@@ -1,3 +1,5 @@
+import type { GiftCard } from '../lib/giftCard';
+
 export interface AdminOrderListItemDto {
   id: string;
   orderNumber: string;
@@ -24,6 +26,8 @@ export interface AdminOrderItemDto {
   price: number;
   quantity: number;
   lineTotal: number;
+  /** Thank-you card the customer designed; null on ordinary items. */
+  giftCard: GiftCard | null;
 }
 
 export interface AdminOrderPaymentDto {

@@ -68,6 +68,8 @@ export interface Product {
   avgRating?: number;
   reviewCount?: number;
   hasMultiStageVariants?: boolean;
+  /** Sold with a thank-you card the customer designs. */
+  isPersonalizable?: boolean;
   variantStages?: VariantStage[];
 }
 
@@ -129,6 +131,16 @@ export interface ProductBanner {
   sortOrder: number;
 }
 
+/** Thank-you card printed with each gift on an order line. */
+export interface GiftCard {
+  designId: string;
+  childName: string;
+  age: number | null;
+  /** YYYY-MM-DD */
+  partyDate: string;
+  message: string;
+}
+
 export interface OrderItem {
   id: string;
   productId: string;
@@ -139,6 +151,7 @@ export interface OrderItem {
   price: number;
   quantity: number;
   lineTotal: number;
+  giftCard?: GiftCard | null;
 }
 
 export interface OrderShipping {
@@ -236,6 +249,7 @@ export interface CheckoutInput {
     stage1OptionId?: string | null;
     stageSelections?: Array<{ optionId: string; quantity: number }> | null;
     quantity: number;
+    giftCard?: GiftCard | null;
   }>;
   addressId?: string | null;
   shippingAddress?: CheckoutShippingInput | null;

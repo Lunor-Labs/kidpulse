@@ -1,3 +1,5 @@
+import type { GiftCard } from '../lib/giftCard';
+
 export interface CategoryDto {
   id: string;
   name: string;
@@ -82,6 +84,8 @@ export interface ProductDto {
   reviewCount: number;
   shippingCost: number | null;
   hasMultiStageVariants: boolean;
+  /** Sold with a thank-you card the customer designs. */
+  isPersonalizable: boolean;
   variantStages: VariantStageDto[];
 }
 
@@ -153,6 +157,8 @@ export interface OrderItemDto {
   quantity: number;
   lineTotal: number;
   stageOptionIds: string[];
+  /** Thank-you card the customer designed; null on ordinary items. */
+  giftCard: GiftCard | null;
 }
 
 export interface OrderDto {

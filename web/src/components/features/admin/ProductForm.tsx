@@ -58,6 +58,7 @@ function toValues(p?: AdminProduct): ProductFormValues {
         isActive: v.isActive,
       })) ?? [],
     hasMultiStageVariants: p?.hasMultiStageVariants ?? false,
+    isPersonalizable: p?.isPersonalizable ?? false,
     variantStages:
       p?.variantStages?.map((s) => ({
         id: s.id,
@@ -400,6 +401,14 @@ export function ProductForm({ initial }: ProductFormProps) {
               onChange={(e) => update('isActive', e.target.checked)}
             />
             Active (visible on storefront)
+          </label>
+          <label className="inline-flex items-center gap-2">
+            <input
+              type="checkbox"
+              checked={values.isPersonalizable}
+              onChange={(e) => update('isPersonalizable', e.target.checked)}
+            />
+            Comes with a thank-you card the customer designs (return gifts)
           </label>
         </div>
       </fieldset>
