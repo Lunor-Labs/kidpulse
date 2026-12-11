@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { AppError } from './AppError';
-import { GIFT_CARD_DESIGN_IDS, eventLine, findGiftCardDesign } from './giftCardDesigns';
+import { GIFT_CARD_DESIGN_IDS, eventLine } from './giftCardDesigns';
 
 /** Days we need between the order and the party to print, pack and deliver. */
 export const GIFT_CARD_NOTICE_DAYS = 5;
@@ -112,8 +112,7 @@ export function parseStoredGiftCard(value: unknown): GiftCard | null {
 /** The card's wording as short lines, for emails. */
 export function giftCardSummary(card: GiftCard): string[] {
   return [
-    `Card: ${findGiftCardDesign(card.designId).label}`,
-    `"${card.message}" Love, ${card.childName}`,
+    `Thank-you card: "${card.message}" Love, ${card.childName}`,
     eventLine(card),
   ];
 }

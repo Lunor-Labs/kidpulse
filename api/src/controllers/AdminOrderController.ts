@@ -143,7 +143,8 @@ export class AdminOrderController {
   giftCards = async (req: Request, res: Response, next: NextFunction) => {
     try {
       const order = await this.orderService.getForInvoice(req.params.orderNumber);
-      this.giftCardPdfService.streamCards(order, res);
+      const design = typeof req.query.design === 'string' ? req.query.design : undefined;
+      this.giftCardPdfService.streamCards(order, res, design);
     } catch (error) {
       next(error);
     }
