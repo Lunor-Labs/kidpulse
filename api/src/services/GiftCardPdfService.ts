@@ -36,11 +36,14 @@ const TOP = (PAGE_H - ROWS * CARD_H) / 2;
 const FONT = 'Baloo';
 
 export class GiftCardPdfService {
-  /** A4 sheets with one card per gift, eight to a page, with marks for cutting. */
-  streamCards(order: CardOrder, res: Response): void {
+  /**
+   * A4 sheets with one card per gift, eight to a page, with marks for cutting.
+   * `designId` is the artwork staff picked; without it the order's own is used.
+   */
+  streamCards(order: CardOrder, res: Response, designId?: string): void {
     const cards = order.items.flatMap((item) => {
       const card = parseStoredGiftCard(item.giftCard);
-      return card ? Array.from({ length: item.quantity }, () => card) : [];
+      return card ? Array.from({ length: item.quantity }, () => ({ ...card, designId: designId ?? card.designId })) : [];
     });
     if (cards.length === 0) throw new AppError('This order has no cards to print', 404);
 

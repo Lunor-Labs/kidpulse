@@ -2,8 +2,10 @@
 
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
-import { GiftCardDesigner } from '@/components/features/gift-cards/GiftCardDesigner';
-import { GuestCount } from '@/components/features/gift-cards/GuestCount';
+import { GiftCardDialog } from '@/components/features/gift-cards/GiftCardDialog';
+import { GiftCardSamples } from '@/components/features/gift-cards/GiftCardSamples';
+import { GiftWhatsAppLink } from '@/components/features/gift-cards/GiftWhatsAppLink';
+import { GiftCount } from '@/components/features/gift-cards/GiftCount';
 import { useGiftCardDraft } from '@/hooks/useGiftCardDraft';
 import { useCartStore } from '@/stores/cartStore';
 import { VariantSelector } from './VariantSelector';
@@ -61,6 +63,7 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
 
   const isPersonalizable = product.isPersonalizable === true && !hasMultiStage;
   const giftCardState = useGiftCardDraft();
+  const [cardOpen, setCardOpen] = useState(false);
 
   let activePrice = product.price;
   let activeCompareAt = product.compareAtPrice;
@@ -102,11 +105,8 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
 
   const handleAddToCart = () => {
     const giftCard = isPersonalizable ? giftCardState.submit() : null;
-    if (isPersonalizable && !giftCard) {
-      toast.error('Please finish your thank-you card first');
-      document.getElementById('gift-card-title')?.scrollIntoView({ behavior: 'smooth' });
-      return;
-    }
+    if (isPersonalizable && !giftCard) return; // the pop-up shows what is missing
+    setCardOpen(false);
     if (hasMultiStage && pendingPacks.length > 0) {
       for (const pack of pendingPacks) {
         addItem(
@@ -174,7 +174,7 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
   };
 
   return (
-    <div>
+    <div className="min-w-0">
       <div className="mb-2 text-[0.75rem] font-bold uppercase tracking-[0.06em] text-brand-sky-deep">
         {product.category.name}
       </div>
@@ -265,7 +265,7 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
           selectedVariantId={selectedVariant?.id ?? null}
           onSelect={(v) => {
             setSelectedVariant(v);
-            // Keep the guest count when a parent compares gifts.
+            // Keep the number of gifts when a parent compares gifts.
             setQuantity((q) => (isPersonalizable ? Math.max(1, Math.min(q, v.stockQuantity)) : 1));
           }}
         />
@@ -273,14 +273,22 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
 
       {!isOutOfStock && isPersonalizable && (
         <>
-          <GuestCount
+          <GiftCount
             quantity={quantity}
             stock={activeStock}
             unitPrice={activePrice}
             productName={product.name}
             onChange={setQuantity}
           />
-          <GiftCardDesigner state={giftCardState} productName={product.name} />
+          <GiftCardSamples />
+          <GiftCardDialog
+            open={cardOpen}
+            state={giftCardState}
+            productName={product.name}
+            orderSummary={`${quantity} gift${quantity === 1 ? '' : 's'} · ${formatPrice(quantity * activePrice)}`}
+            onClose={() => setCardOpen(false)}
+            onSubmit={handleAddToCart}
+          />
         </>
       )}
 
@@ -293,7 +301,7 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
       )}
 
       <button
-        onClick={handleAddToCart}
+        onClick={isPersonalizable ? () => setCardOpen(true) : handleAddToCart}
         disabled={!canAddToCart}
         className="mb-3 w-full rounded-[14px] bg-brand-indigo py-4 text-[1rem] font-bold text-white transition-colors hover:bg-brand-indigo-soft disabled:cursor-not-allowed disabled:opacity-50"
       >
@@ -303,8 +311,17 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
             ? 'Select your pack to continue'
             : hasMultiStage
               ? `🛒 Add ${pendingPacks.length} pack${pendingPacks.length > 1 ? 's' : ''} to Cart`
-              : '🛒 Add to Cart'}
+              : isPersonalizable
+                ? 'Add card details & continue'
+                : '🛒 Add to Cart'}
       </button>
+      {isPersonalizable && (
+        <GiftWhatsAppLink
+          productName={product.name}
+          variantLabel={selectedVariant?.label ?? null}
+          quantity={quantity}
+        />
+      )}
       <WishlistButton
         productId={product.id}
         productName={product.name}

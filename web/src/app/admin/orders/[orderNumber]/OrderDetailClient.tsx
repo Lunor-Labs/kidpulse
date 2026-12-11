@@ -8,7 +8,7 @@ import { GiftCardSummary } from '@/components/features/gift-cards/GiftCardSummar
 import { CourierTrackingStatus } from '@/components/features/orders/CourierTrackingStatus';
 import { useCourierTracking } from '@/hooks/useCourierTracking';
 import { adminApi } from '@/lib/adminApi';
-import { formatPartyDate } from '@/lib/giftCardDesigns';
+import { GIFT_CARD_DESIGNS, formatPartyDate } from '@/lib/giftCardDesigns';
 import { ORDER_STATUS_LABEL, ORDER_STATUS_TONE } from '@/lib/orderStatus';
 import { useAuthStore } from '@/stores/authStore';
 import type {
@@ -41,6 +41,7 @@ export function OrderDetailClient({ orderNumber }: { orderNumber: string }) {
   const [order, setOrder] = useState<AdminOrderDetail | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [chosenDesign, setChosenDesign] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
     try {
@@ -134,12 +135,18 @@ export function OrderDetailClient({ orderNumber }: { orderNumber: string }) {
     );
   }
 
+  // Orders made when customers chose a design start on that one.
+  const cardDesign =
+    chosenDesign ??
+    order.items.find((item) => item.giftCard)?.giftCard?.designId ??
+    GIFT_CARD_DESIGNS[0].id;
+
   async function handlePdf(kind: 'invoice' | 'packing-slip' | 'cards') {
     if (!order) return;
     setBusy(kind);
     try {
       const res = await fetch(
-        `${API_BASE}/api/v1/admin/orders/${order.orderNumber}/${kind}.pdf`,
+        `${API_BASE}/api/v1/admin/orders/${order.orderNumber}/${kind}.pdf${kind === 'cards' ? `?design=${cardDesign}` : ''}`,
         { headers: token ? { Authorization: `Bearer ${token}` } : undefined }
       );
       if (!res.ok) {
@@ -187,6 +194,19 @@ export function OrderDetailClient({ orderNumber }: { orderNumber: string }) {
               {busy === 'packing-slip' ? 'Opening…' : 'Packing slip PDF'}
             </button>
             {order.items.some((item) => item.giftCard) && (
+              <>
+              <select
+                aria-label="Card design"
+                value={cardDesign}
+                onChange={(e) => setChosenDesign(e.target.value)}
+                className="rounded-full border border-brand-line bg-white px-3 py-2 text-[0.84rem] text-brand-ink"
+              >
+                {GIFT_CARD_DESIGNS.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.label}
+                  </option>
+                ))}
+              </select>
               <button
                 type="button"
                 onClick={() => handlePdf('cards')}
@@ -195,6 +215,7 @@ export function OrderDetailClient({ orderNumber }: { orderNumber: string }) {
               >
                 {busy === 'cards' ? 'Opening…' : 'Print cards'}
               </button>
+              </>
             )}
           </div>
         }

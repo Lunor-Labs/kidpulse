@@ -23,36 +23,43 @@ function daysFromToday(days: number): string {
 const type = (label: RegExp, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
 const add = () => fireEvent.click(screen.getByRole('button', { name: /add to cart/i }));
+const openDialog = () => fireEvent.click(screen.getByRole('button', { name: /add card details/i }));
 const tick = () => fireEvent.click(screen.getByRole('checkbox'));
 
 describe('return gift designer', () => {
   beforeEach(() => {
     useCartStore.setState({ items: [] });
-    Element.prototype.scrollIntoView = vi.fn();
+    // jsdom has no modal dialogs.
+    HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+    HTMLDialogElement.prototype.close = function () { this.open = false; };
     render(<ProductDetailClient product={product} />);
   });
 
   afterEach(cleanup);
 
-  it('shows a sample of every design, and the total', () => {
-    type(/number of guests/i, '20');
-    expect(screen.getAllByRole('img', { name: /card: Thank you/ })).toHaveLength(5);
+  it('shows the sample cards, and the total', () => {
+    type(/number of gifts/i, '20');
+    expect(screen.getAllByRole('img', { name: /sample thank-you card/i })).toHaveLength(6);
     expect(screen.getByText('LKR 10,000')).toBeInTheDocument();
   });
 
   it('adds the gifts with their card', () => {
-    type(/number of guests/i, '20');
+    type(/number of gifts/i, '20');
     type(/^child's name/i, 'Senuri');
-    fireEvent.click(screen.getByRole('button', { name: 'Superhero' }));
+    openDialog();
+    type(/^message/i, 'own');
+    type(/your words/i, 'See you soon!');
     type(/party date/i, daysFromToday(10));
     tick();
     add();
     const [item] = useCartStore.getState().items;
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(item.quantity).toBe(20);
-    expect(item.giftCard).toMatchObject({ childName: 'Senuri', age: null, designId: 'superhero' });
+    expect(item.giftCard).toMatchObject({ childName: 'Senuri', age: null, message: 'See you soon!' });
   });
 
   it('will not add until the spelling is checked, and asks again after an edit', () => {
+    openDialog();
     type(/^child's name/i, 'Senuri');
     type(/party date/i, daysFromToday(10));
     tick();
@@ -63,12 +70,13 @@ describe('return gift designer', () => {
   });
 
   it('offers WhatsApp instead when the party is too soon', () => {
+    openDialog();
     type(/^child's name/i, 'Senuri');
     type(/party date/i, daysFromToday(4));
     tick();
     add();
     expect(useCartStore.getState().items).toHaveLength(0);
-    expect(screen.getByRole('link', { name: /whatsapp/i })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /ask on whatsapp/i })).toHaveAttribute(
       'href',
       expect.stringContaining('wa.me/94722559612')
     );

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { whatsappLink } from '@/lib/contact';
 import { MAX_GIFTS } from '@/lib/giftCard';
 
-interface GuestCountProps {
+interface GiftCountProps {
   quantity: number;
   stock: number;
   unitPrice: number;
@@ -14,8 +14,8 @@ function formatLKR(v: number): string {
   return `LKR ${v.toLocaleString('en-LK')}`;
 }
 
-/** How many guests, so how many gifts, with the running total. */
-export function GuestCount({ quantity, stock, unitPrice, productName, onChange }: GuestCountProps) {
+/** How many gifts, with the running total. */
+export function GiftCount({ quantity, stock, unitPrice, productName, onChange }: GiftCountProps) {
   const max = Math.min(stock, MAX_GIFTS);
   // What is being typed, so the box can be empty for a moment.
   const [typed, setTyped] = useState<string | null>(null);
@@ -32,15 +32,15 @@ export function GuestCount({ quantity, stock, unitPrice, productName, onChange }
   return (
     <div className="mb-5">
       <label
-        htmlFor="guest-count"
+        htmlFor="gift-count"
         className="mb-2 block text-[0.78rem] font-bold uppercase tracking-[0.06em] text-brand-ink-soft"
       >
-        Number of guests
+        Number of gifts
       </label>
       <div className="flex items-center gap-2">
         <button
           type="button"
-          aria-label="One guest fewer"
+          aria-label="One gift fewer"
           className={buttonClass}
           disabled={quantity <= 1}
           onClick={() => onChange(quantity - 1)}
@@ -48,7 +48,7 @@ export function GuestCount({ quantity, stock, unitPrice, productName, onChange }
           −
         </button>
         <input
-          id="guest-count"
+          id="gift-count"
           type="number"
           inputMode="numeric"
           min={1}
@@ -61,7 +61,7 @@ export function GuestCount({ quantity, stock, unitPrice, productName, onChange }
         />
         <button
           type="button"
-          aria-label="One guest more"
+          aria-label="One gift more"
           className={buttonClass}
           disabled={quantity >= max}
           onClick={() => onChange(quantity + 1)}
@@ -70,7 +70,7 @@ export function GuestCount({ quantity, stock, unitPrice, productName, onChange }
         </button>
       </div>
       <p aria-live="polite" className="mt-2 text-[0.95rem] text-brand-ink">
-        {quantity} {quantity === 1 ? 'guest' : 'guests'} × {formatLKR(unitPrice)} ={' '}
+        {quantity} {quantity === 1 ? 'gift' : 'gifts'} × {formatLKR(unitPrice)} ={' '}
         <strong className="text-brand-indigo">{formatLKR(quantity * unitPrice)}</strong>
       </p>
       {quantity >= max && (
