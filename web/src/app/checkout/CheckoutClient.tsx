@@ -7,6 +7,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { toast } from 'sonner';
 import { apiClient } from '@/lib/apiClient';
 import { submitPayHereForm } from '@/lib/payhere';
+import { eventLine } from '@/lib/giftCardDesigns';
 import { storefrontApi } from '@/lib/storefrontApi';
 import { useAuthStore } from '@/stores/authStore';
 import { useCartStore } from '@/stores/cartStore';
@@ -80,7 +81,7 @@ export function CheckoutClient() {
   const [selectedAddressId, setSelectedAddressId] = useState<string | null>(null);
   const [shipping, setShipping] = useState<ShippingForm>(EMPTY_SHIPPING);
   const [touched, setTouched] = useState<Partial<Record<keyof ShippingForm, boolean>>>({});
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('COD');
+  const [chosenMethod, setChosenMethod] = useState<PaymentMethod>('COD');
   const [couponCode, setCouponCode] = useState('');
   const [coupon, setCoupon] = useState<CouponValidation | null>(null);
   const [couponError, setCouponError] = useState<string | null>(null);
@@ -95,6 +96,11 @@ export function CheckoutClient() {
   const [quantityDiscountAmount, setQuantityDiscountAmount] = useState(0);
   const [spendThresholdDiscountAmount, setSpendThresholdDiscountAmount] = useState(0);
   const [previewLoading, setPreviewLoading] = useState(false);
+
+  // Personalised gifts are made to order, so they are paid for in advance.
+  const hasGiftCards = items.some((i) => i.giftCard);
+  const paymentMethod: PaymentMethod =
+    hasGiftCards && chosenMethod === 'COD' ? 'BANK_TRANSFER' : chosenMethod;
 
   const subtotal = items.reduce((sum, i) => sum + i.price * i.quantity, 0);
   const couponDiscountAmount = coupon?.discountAmount ?? 0;
@@ -220,6 +226,7 @@ export function CheckoutClient() {
         stage1OptionId: i.stage1OptionId ?? null,
         stageSelections: i.stageSelections ?? null,
         quantity: i.quantity,
+        giftCard: i.giftCard ?? null,
       })),
       paymentMethod,
       couponCode: coupon?.code ?? null,
@@ -532,6 +539,11 @@ export function CheckoutClient() {
             <h2 className="mb-4 font-chewy text-[1.2rem] text-brand-indigo">
               Payment method
             </h2>
+            {hasGiftCards && (
+              <p className="mb-3 text-[0.85rem] text-brand-ink-soft">
+                Your gifts are made specially for you, so cash on delivery isn&apos;t available.
+              </p>
+            )}
             <div className="space-y-2">
               {(
                 [
@@ -547,7 +559,9 @@ export function CheckoutClient() {
                     hint: 'Secure card payment via PayHere',
                   },
                 ] as Array<{ key: PaymentMethod; label: string; hint: string; disabled?: boolean }>
-              ).map((opt) => (
+              )
+                .filter((opt) => !(hasGiftCards && opt.key === 'COD'))
+                .map((opt) => (
                 <label
                   key={opt.key}
                   className={`flex cursor-pointer items-start gap-3 rounded-[12px] border p-3 ${
@@ -561,7 +575,7 @@ export function CheckoutClient() {
                     name="pm"
                     className="mt-1"
                     checked={paymentMethod === opt.key}
-                    onChange={() => setPaymentMethod(opt.key)}
+                    onChange={() => setChosenMethod(opt.key)}
                     disabled={opt.disabled}
                   />
                   <div>
@@ -611,6 +625,11 @@ export function CheckoutClient() {
                   <div className="text-[0.75rem] text-brand-ink-soft">
                     {item.variantLabel ? `${item.variantLabel} · ` : ''}× {item.quantity}
                   </div>
+                  {item.giftCard && (
+                    <div className="truncate text-[0.75rem] text-brand-ink-soft">
+                      Card: {eventLine(item.giftCard)}
+                    </div>
+                  )}
                 </div>
                 <div className="text-[0.85rem] font-semibold">
                   {formatLKR(item.price * item.quantity)}

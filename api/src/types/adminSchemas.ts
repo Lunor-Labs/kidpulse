@@ -81,6 +81,7 @@ export const productUpsertSchema = z.object({
   images: z.array(imageInputSchema).max(12).default([]),
   variants: z.array(variantInputSchema).max(30).default([]),
   hasMultiStageVariants: z.boolean().optional(),
+  isPersonalizable: z.boolean().optional(),
   variantStages: z.array(variantStageInputSchema).max(2).default([]),
 });
 

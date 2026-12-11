@@ -60,6 +60,8 @@ model Product {
   createdAt       DateTime        @default(now())
   updatedAt       DateTime        @updatedAt
   hasMultiStageVariants Boolean        @default(false)
+  /// Sold with a thank-you card the customer designs (return gifts).
+  isPersonalizable      Boolean        @default(false)
   variantStages         VariantStage[]
   productCategories     ProductCategory[]
 
@@ -325,6 +327,9 @@ model OrderItem {
   /// total for the line (per-pack count × packs). Returned as-is if the order is
   /// cancelled. Null on lines placed before it was recorded.
   stageStockTaken Json?
+  /// Thank-you card printed for this line, one per gift; shape is giftCardSchema in
+  /// src/lib/giftCard.ts. Null on ordinary items.
+  giftCard  Json?
   createdAt DateTime        @default(now())
 
   @@index([orderId])

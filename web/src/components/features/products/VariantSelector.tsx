@@ -6,19 +6,21 @@ interface VariantSelectorProps {
   variants: Variant[];
   selectedVariantId: string | null;
   onSelect: (variant: Variant) => void;
+  title?: string;
 }
 
 export function VariantSelector({
   variants,
   selectedVariantId,
   onSelect,
+  title = 'Age Range',
 }: VariantSelectorProps) {
   if (variants.length === 0) return null;
 
   return (
     <div className="mb-5">
       <h3 className="mb-3 text-[0.78rem] font-bold uppercase tracking-[0.06em] text-brand-ink-soft">
-        Age Range
+        {title}
       </h3>
       <div className="flex flex-wrap gap-2">
         {variants.map((v) => {

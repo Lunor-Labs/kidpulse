@@ -105,6 +105,7 @@ adminRouter.get('/orders/:orderNumber', orders.get);
 adminRouter.get('/orders/:orderNumber/tracking', orders.tracking);
 adminRouter.get('/orders/:orderNumber/invoice.pdf', orders.invoice);
 adminRouter.get('/orders/:orderNumber/packing-slip.pdf', orders.packingSlip);
+adminRouter.get('/orders/:orderNumber/cards.pdf', orders.giftCards);
 adminRouter.put(
   '/orders/:id/status',
   validateBody(orderStatusUpdateSchema),

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { giftCardSchema } from '../lib/giftCard';
 
 export const profileUpdateSchema = z.object({
   fullName: z.string().trim().min(1).max(120).nullable().optional(),
@@ -51,6 +52,7 @@ export const cartItemSchema = z.object({
   stage1OptionId: z.string().trim().min(1).nullable().optional(),
   stageSelections: z.array(stageSelectionSchema).nullable().optional(),
   quantity: z.number().int().min(1).max(99),
+  giftCard: giftCardSchema.nullable().optional(),
 });
 
 export const couponValidateSchema = z.object({

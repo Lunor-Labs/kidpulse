@@ -88,6 +88,7 @@ export class WishlistService {
             avgRating: Math.round(rating.avg * 10) / 10,
             reviewCount: rating.count,
             hasMultiStageVariants: (i.product as any).hasMultiStageVariants ?? false,
+            isPersonalizable: i.product.isPersonalizable,
             variantStages: [],
           },
         };

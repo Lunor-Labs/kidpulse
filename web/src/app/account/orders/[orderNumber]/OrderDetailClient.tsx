@@ -3,6 +3,7 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import { GiftCardSummary } from '@/components/features/gift-cards/GiftCardSummary';
 import { storefrontApi } from '@/lib/storefrontApi';
 import { useCourierTracking } from '@/hooks/useCourierTracking';
 import { canPayOnline } from '@/lib/payhere';
@@ -179,6 +180,7 @@ export function OrderDetailClient({ orderNumber }: { orderNumber: string }) {
                   <div className={`text-[0.78rem] text-brand-ink-soft ${isMultiStage ? '' : 'mt-0.5'}`}>
                     {formatLKR(item.price)} × {item.quantity}
                   </div>
+                  {item.giftCard && <GiftCardSummary card={item.giftCard} />}
                 </div>
                 <div className="text-[0.9rem] font-semibold">{formatLKR(item.lineTotal)}</div>
               </li>

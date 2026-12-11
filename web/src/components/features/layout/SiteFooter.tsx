@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { whatsappLink } from '@/lib/contact';
 import { FacebookIcon, InstagramIcon, WhatsappIcon } from './SocialIcons';
 
 const COLUMNS = [
@@ -50,7 +51,7 @@ const COLUMNS = [
 const SOCIAL = [
   { label: 'Facebook', href: 'https://www.facebook.com/kidpulsefb', Icon: FacebookIcon },
   { label: 'Instagram', href: 'https://www.instagram.com/kidpulse?cnvx=MTJjZ3F0bzc4czJvcA%3D%3D&utm_source=qr', Icon: InstagramIcon },
-  { label: 'WhatsApp', href: 'https://wa.me/94722559612', Icon: WhatsappIcon },
+  { label: 'WhatsApp', href: whatsappLink(), Icon: WhatsappIcon },
 ];
 
 export function SiteFooter() {

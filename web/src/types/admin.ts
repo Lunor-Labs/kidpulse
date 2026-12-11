@@ -1,3 +1,5 @@
+import type { GiftCard } from './catalog';
+
 export interface AdminCategory {
   id: string;
   name: string;
@@ -77,6 +79,7 @@ export interface AdminProduct {
   avgRating: number;
   reviewCount: number;
   hasMultiStageVariants: boolean;
+  isPersonalizable?: boolean;
   variantStages: AdminVariantStage[];
   createdAt: string;
   updatedAt: string;
@@ -153,6 +156,7 @@ export interface ProductFormValues {
     isActive: boolean;
   }>;
   hasMultiStageVariants: boolean;
+  isPersonalizable: boolean;
   variantStages: ProductVariantStageFormValue[];
 }
 
@@ -259,6 +263,7 @@ export interface AdminOrderItem {
   price: number;
   quantity: number;
   lineTotal: number;
+  giftCard?: GiftCard | null;
 }
 
 export interface AdminOrderPayment {
