@@ -10,6 +10,7 @@ import { adminRouter } from './routes/admin';
 import { bannerRouter } from './routes/banners';
 import { categoryRouter } from './routes/categories';
 import { checkoutRouter } from './routes/checkout';
+import { metaRouter } from './routes/meta';
 import { momentsRouter } from './routes/moments';
 import { paymentsRouter } from './routes/payments';
 import { productBannerRouter } from './routes/productBanners';
@@ -92,6 +93,7 @@ app.use('/api/v1/newsletter', strictLimiter, newsletterRouter);
 app.use('/api/v1/checkout', strictLimiter, checkoutRouter);
 app.use('/api/v1/payments', strictLimiter, paymentsRouter);
 app.use('/api/v1/account', accountRouter);
+app.use('/api/v1/meta', metaRouter);
 app.use('/api/v1/admin', adminLimiter, adminRouter);
 
 app.get('/health', (_req, res) => {

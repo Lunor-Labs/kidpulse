@@ -224,6 +224,8 @@ export interface CheckoutResultDto {
   accessKey: string;
   createdAccount: boolean;
   emailVerificationSent: boolean;
+  /** Placed by our own staff or a test email: the browser must not report it to Meta. */
+  isTestOrder: boolean;
 }
 
 export interface ProfileDto {

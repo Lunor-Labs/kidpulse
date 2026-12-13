@@ -2,30 +2,34 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import { takePendingPurchase, trackPurchaseOnce } from '@/lib/metaPixel';
 import { storefrontApi } from '@/lib/storefrontApi';
 import { useAuthStore } from '@/stores/authStore';
 import type { Order } from '@/types/catalog';
 
-declare global {
-  interface Window {
-    fbq?: (...args: unknown[]) => void;
-  }
-}
-
 interface Props {
   orderNumber: string;
   createdAccount: boolean;
+  /** Back from a PayHere card payment: the sale is reported here. */
+  fromPayHere?: boolean;
 }
 
 function formatLKR(v: number): string {
   return `LKR ${v.toLocaleString('en-LK', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
-export function SuccessClient({ orderNumber, createdAccount }: Props) {
+export function SuccessClient({ orderNumber, createdAccount, fromPayHere = false }: Props) {
   const token = useAuthStore((s) => s.accessToken);
   const hydrated = useAuthStore((s) => s.hydrated);
   const [order, setOrder] = useState<Order | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  // Cash and bank transfer sales are reported at checkout; card sales when PayHere sends the shopper back.
+  useEffect(() => {
+    if (!fromPayHere) return;
+    const purchase = takePendingPurchase(orderNumber);
+    if (purchase) trackPurchaseOnce(purchase);
+  }, [fromPayHere, orderNumber]);
 
   useEffect(() => {
     if (!hydrated) return;
@@ -37,18 +41,7 @@ export function SuccessClient({ orderNumber, createdAccount }: Props) {
     storefrontApi
       .getOrder(orderNumber, token)
       .then((data) => {
-        if (!ignore) {
-          setOrder(data);
-
-          // Meta Pixel: Purchase
-          window.fbq?.('track', 'Purchase', {
-            value: data.total,
-            currency: 'LKR',
-            content_ids: data.items.map((item) => item.productId ?? item.id),
-            content_type: 'product',
-            num_items: data.items.reduce((sum, item) => sum + item.quantity, 0),
-          });
-        }
+        if (!ignore) setOrder(data);
       })
       .catch((err: Error) => {
         if (!ignore) setError(err.message);

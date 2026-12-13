@@ -10,14 +10,15 @@ export default async function CheckoutSuccessPage({
   searchParams,
 }: {
   params: Promise<{ orderNumber: string }>;
-  searchParams: Promise<{ newAccount?: string }>;
+  searchParams: Promise<{ newAccount?: string; src?: string }>;
 }) {
   const { orderNumber } = await params;
-  const { newAccount } = await searchParams;
+  const { newAccount, src } = await searchParams;
   return (
     <SuccessClient
       orderNumber={orderNumber}
       createdAccount={newAccount === '1'}
+      fromPayHere={src === 'payhere'}
     />
   );
 }

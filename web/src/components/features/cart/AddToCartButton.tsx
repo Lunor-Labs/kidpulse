@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/Button';
+import { trackShoppingEvent } from '@/lib/metaPixel';
 import { useCartStore } from '@/stores/cartStore';
 import type { Product } from '@/types/catalog';
 
@@ -23,6 +24,12 @@ export function AddToCartButton({ product }: { product: Product }) {
       imageUrl: product.images[0]?.url ?? null,
       shippingCost: product.shippingCost ?? null,
     });
+    trackShoppingEvent(
+      'AddToCart',
+      product.price,
+      [{ id: product.id, quantity: 1, item_price: product.price }],
+      { content_name: product.name }
+    );
     toast.success(`${product.name} added to cart`);
   };
 

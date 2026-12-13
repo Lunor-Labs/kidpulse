@@ -18,11 +18,37 @@ import type {
   CouponValidation,
   PaymentMethod,
 } from '@/types/catalog';
+import {
+  getMetaCookies,
+  savePendingPurchase,
+  trackPurchaseOnce,
+  trackShoppingEvent,
+  type MetaPurchase,
+} from '@/lib/metaPixel';
 
-declare global {
-  interface Window {
-    fbq?: (...args: unknown[]) => void;
+/** Cart lines as Meta contents, one per product. */
+function cartContents(lines: Array<{ productId: string; price: number; quantity: number }>) {
+  const byProduct = new Map<string, { id: string; quantity: number; item_price: number }>();
+  for (const line of lines) {
+    const entry = byProduct.get(line.productId);
+    if (entry) {
+      const total = entry.item_price * entry.quantity + line.price * line.quantity;
+      entry.quantity += line.quantity;
+      entry.item_price = Math.round((total / entry.quantity) * 100) / 100;
+    } else {
+      byProduct.set(line.productId, { id: line.productId, quantity: line.quantity, item_price: line.price });
+    }
   }
+  return [...byProduct.values()];
+}
+
+/** The sale as reported to Meta: products after discounts, without delivery. */
+function purchaseFromOrder(order: CheckoutResult['order']): MetaPurchase {
+  return {
+    orderNumber: order.orderNumber,
+    value: Math.max(0, order.subtotal - order.discountAmount),
+    contents: cartContents(order.items),
+  };
 }
 
 interface ShippingForm {
@@ -116,11 +142,7 @@ export function CheckoutClient() {
   // Meta Pixel: InitiateCheckout — fires once on mount when cart has items
   useEffect(() => {
     if (items.length === 0) return;
-    window.fbq?.('track', 'InitiateCheckout', {
-      num_items: items.reduce((sum, i) => sum + i.quantity, 0),
-      value: subtotal,
-      currency: 'LKR',
-    });
+    trackShoppingEvent('InitiateCheckout', subtotal, cartContents(items));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -231,6 +253,7 @@ export function CheckoutClient() {
       paymentMethod,
       couponCode: coupon?.code ?? null,
       notes: notes.trim() || null,
+      meta: getMetaCookies(),
     };
     if (token && selectedAddressId) {
       return { ...base, addressId: selectedAddressId };
@@ -286,6 +309,12 @@ export function CheckoutClient() {
       clearCart();
       const orderNumber = result.order.orderNumber;
       const method = result.order.paymentMethod;
+      if (!result.isTestOrder) {
+        const purchase = purchaseFromOrder(result.order);
+        // Card payments count once PayHere sends the shopper back to the success page.
+        if (method === 'PAYHERE') savePendingPurchase(purchase);
+        else trackPurchaseOnce(purchase);
+      }
       const params = new URLSearchParams();
       if (result.createdAccount) params.set('newAccount', '1');
       const qs = params.toString() ? `?${params}` : '';

@@ -78,6 +78,9 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
   const jsonLd: Record<string, unknown> = {
     '@context': 'https://schema.org/',
     '@type': 'Product',
+    // Same id the Meta pixel sends as content_ids, so the catalogue matches.
+    productID: product.id,
+    url: `${site}/products/${product.slug}`,
     name: product.name,
     description: product.metaDescription ?? product.description.slice(0, 300),
     sku: product.sku,
