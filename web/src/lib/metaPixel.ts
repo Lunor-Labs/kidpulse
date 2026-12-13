@@ -76,11 +76,11 @@ export function trackMeta(
 }
 
 /**
- * AddToCart or InitiateCheckout, in the browser and through our server (Conversions API)
- * with the same event id.
+ * ViewContent, AddToCart or InitiateCheckout, in the browser and through our server
+ * (Conversions API) with the same event id, so Meta counts it once.
  */
 export function trackShoppingEvent(
-  eventName: 'AddToCart' | 'InitiateCheckout',
+  eventName: 'ViewContent' | 'AddToCart' | 'InitiateCheckout',
   value: number,
   contents: MetaContent[],
   extra: Record<string, unknown> = {},
@@ -108,6 +108,7 @@ export function trackShoppingEvent(
         eventId,
         value,
         contents: contents.map(({ id, quantity }) => ({ id, quantity })),
+        contentName: typeof extra.content_name === 'string' ? extra.content_name : null,
         sourceUrl: window.location.href,
         ...getMetaCookies(),
       },

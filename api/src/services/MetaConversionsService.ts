@@ -28,11 +28,13 @@ interface MetaCustomer {
 }
 
 export interface MetaEventInput {
-  eventName: 'Purchase' | 'AddToCart' | 'InitiateCheckout';
+  eventName: 'Purchase' | 'ViewContent' | 'AddToCart' | 'InitiateCheckout';
   /** Same id the browser sends, so Meta counts the event once. */
   eventId: string;
   value: number;
   contents: MetaContent[];
+  /** Product name, for single-product events such as ViewContent. */
+  contentName?: string | null;
   context: MetaBrowserContext;
   customer?: MetaCustomer;
 }
@@ -117,6 +119,7 @@ export class MetaConversionsService {
               currency: 'LKR',
               value: Math.round(event.value * 100) / 100,
               content_type: 'product',
+              ...(event.contentName ? { content_name: event.contentName } : {}),
               content_ids: [...new Set(event.contents.map((c) => c.id))],
               contents: event.contents,
               num_items: event.contents.reduce((sum, c) => sum + c.quantity, 0),

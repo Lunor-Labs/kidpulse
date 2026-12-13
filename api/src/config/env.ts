@@ -70,8 +70,7 @@ const schema = z.object({
   META_CAPI_ACCESS_TOKEN: z.preprocess(blankAsUnset, z.string().optional()),
   META_GRAPH_VERSION: z.preprocess(blankAsUnset, z.string().default('v23.0')),
   // From Events Manager > Test events; set only while testing, then remove.
-  // TEMPORARY: Meta test code for Harith's testing (13 Dec 2026). Remove after the test.
-  META_TEST_EVENT_CODE: z.preprocess(blankAsUnset, z.string().default('TEST60867')),
+  META_TEST_EVENT_CODE: z.preprocess(blankAsUnset, z.string().optional()),
   // Extra emails (comma-separated) whose orders are tests; staff emails are always skipped.
   META_IGNORE_EMAILS: z.preprocess(blankAsUnset, z.string().optional()),
   PAYHERE_SANDBOX: z
