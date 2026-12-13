@@ -11,6 +11,7 @@ const NOW = new Date('2026-12-11T06:00:00Z');
 const line = (over: object = {}) => ({
   productName: 'Return Gifts',
   isPersonalizable: true,
+  quantity: 20,
   giftCard: CARD,
   ...over,
 });
@@ -30,8 +31,13 @@ describe('giftCardSchema', () => {
     ['long message', { message: 'x'.repeat(121) }],
     ['impossible date', { partyDate: '2026-02-31' }],
     ['age 0', { age: 0 }],
+    ['bad WhatsApp number', { whatsapp: '12' }],
   ])('refuses %s', (_name, change) => {
     expect(giftCardSchema.safeParse({ ...CARD, ...change }).success).toBe(false);
+  });
+
+  it('tidies the WhatsApp number', () => {
+    expect(giftCardSchema.parse({ ...CARD, whatsapp: '077 123-4567' }).whatsapp).toBe('0771234567');
   });
 
   it('treats a missing stored card as none', () => {
@@ -63,9 +69,15 @@ describe('assertGiftCardRules', () => {
     expect(check({ giftCard: { ...CARD, partyDate: '2036-12-20' } })).toThrow(/party date/);
   });
 
-  it('needs a card exactly when the product has one', () => {
-    expect(check({ giftCard: null })).toThrow(/add it again/);
+  it('allows a card only on gifts that have one', () => {
+    expect(check({ giftCard: null })).not.toThrow();
+    expect(check({ giftCard: null }, 'COD')).not.toThrow();
     expect(check({ isPersonalizable: false })).toThrow(/no longer comes/);
+  });
+
+  it('needs 10 or more gifts for cards', () => {
+    expect(check({ quantity: 9 })).toThrow(/10 or more/);
+    expect(check({ quantity: 10 })).not.toThrow();
   });
 
   it('counts days in Sri Lanka time', () => {

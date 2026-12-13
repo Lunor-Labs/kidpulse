@@ -2,6 +2,7 @@
 
 import Image from 'next/image';
 import { useEffect, useRef, useState } from 'react';
+import { GIFT_CARD_MIN_GIFTS } from '@/lib/giftCard';
 import { cn } from '@/lib/utils';
 
 const SAMPLES = [
@@ -61,10 +62,10 @@ export function GiftCardSamples() {
   return (
     <section aria-labelledby="gift-card-title" className="mb-5">
       <h2 id="gift-card-title" className="font-chewy text-[1.2rem] text-brand-indigo">
-        A thank-you card with every gift
+        Thank-you cards with {GIFT_CARD_MIN_GIFTS}+ gifts
       </h2>
-      <p className="mb-2 text-[0.82rem] text-brand-ink-soft">
-        Made with your child&apos;s name. Here are some we&apos;ve created.
+      <p className="mb-2 text-[0.85rem] text-brand-ink-soft">
+        {`Order ${GIFT_CARD_MIN_GIFTS} or more gifts and we'll design a thank-you card with your child's name and add one to every gift. Here are some we've made.`}
       </p>
 
       <div

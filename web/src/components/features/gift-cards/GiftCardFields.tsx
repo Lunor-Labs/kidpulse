@@ -81,6 +81,30 @@ export function GiftCardFields({ state }: GiftCardFieldsProps) {
         />
       </Field>
       <Field
+        id="gc-whatsapp"
+        label="Your WhatsApp number"
+        error={errors.whatsapp}
+        className="col-span-2"
+      >
+        <input
+          id="gc-whatsapp"
+          type="tel"
+          inputMode="tel"
+          autoComplete="tel"
+          className={inputClass}
+          value={draft.whatsapp}
+          placeholder="e.g. 0771234567"
+          aria-invalid={!!errors.whatsapp}
+          aria-describedby={errors.whatsapp ? 'gc-whatsapp-error' : 'gc-whatsapp-hint'}
+          onChange={(e) => update({ whatsapp: e.target.value })}
+        />
+        {!errors.whatsapp && (
+          <p id="gc-whatsapp-hint" className="mt-1 text-[0.76rem] text-brand-ink-soft">
+            Only so we can reach you about your cards. Not printed.
+          </p>
+        )}
+      </Field>
+      <Field
         id="gc-message"
         label="Message"
         error={ownMessage ? undefined : errors.message}

@@ -8,6 +8,7 @@ import { GiftCardSummary } from '@/components/features/gift-cards/GiftCardSummar
 import { CourierTrackingStatus } from '@/components/features/orders/CourierTrackingStatus';
 import { useCourierTracking } from '@/hooks/useCourierTracking';
 import { adminApi } from '@/lib/adminApi';
+import { customerWhatsappLink } from '@/lib/contact';
 import { GIFT_CARD_DESIGNS, formatPartyDate } from '@/lib/giftCardDesigns';
 import { ORDER_STATUS_LABEL, ORDER_STATUS_TONE } from '@/lib/orderStatus';
 import { useAuthStore } from '@/stores/authStore';
@@ -386,6 +387,16 @@ export function OrderDetailClient({ orderNumber }: { orderNumber: string }) {
                             Party on {formatPartyDate(item.giftCard.partyDate)}
                           </p>
                           <GiftCardSummary card={item.giftCard} />
+                          {item.giftCard.whatsapp && (
+                            <a
+                              href={customerWhatsappLink(item.giftCard.whatsapp)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="mt-2 inline-block text-[0.82rem] font-semibold text-[#128c4b] hover:underline"
+                            >
+                              WhatsApp the customer: {item.giftCard.whatsapp}
+                            </a>
+                          )}
                         </>
                       )}
                     </td>

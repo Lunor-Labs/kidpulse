@@ -3,6 +3,8 @@ import { GIFT_CARD_DESIGNS } from './giftCardDesigns';
 
 /** Days we need before the party. The API enforces the same number. */
 export const GIFT_CARD_NOTICE_DAYS = 5;
+/** Cards are designed for orders of at least this many gifts. The API checks the same. */
+export const GIFT_CARD_MIN_GIFTS = 10;
 const MAX_DAYS_AHEAD = 365;
 export const MAX_NAME_LENGTH = 24;
 export const MAX_MESSAGE_LENGTH = 120;
@@ -16,6 +18,7 @@ export interface GiftCardDraft {
   age: string;
   partyDate: string;
   message: string;
+  whatsapp: string;
 }
 
 export const READY_MADE_MESSAGES = [
@@ -31,7 +34,16 @@ export const EMPTY_GIFT_CARD: GiftCardDraft = {
   age: '',
   partyDate: '',
   message: READY_MADE_MESSAGES[0],
+  whatsapp: '',
 };
+
+/** Phone number with spaces, dashes and brackets taken out. */
+export function cleanPhone(value: string): string {
+  return value.replace(/[\s\-()]/g, '');
+}
+
+/** Sri Lankan numbers like 0771234567, or international ones like +447700900123. */
+const PHONE = /^\+?\d{9,15}$/;
 
 // The print font has English and Western European letters only.
 const PRINTABLE = /^[\x20-\x7E\u00A1-\u00FF]*$/;
@@ -84,6 +96,11 @@ export function validateGiftCard(draft: GiftCardDraft, today: string): GiftCardE
   const message = textError(draft.message, MAX_MESSAGE_LENGTH, 'Please write a message');
   if (message) errors.message = message;
 
+  if (!draft.whatsapp.trim()) errors.whatsapp = 'Please enter your WhatsApp number';
+  else if (!PHONE.test(cleanPhone(draft.whatsapp))) {
+    errors.whatsapp = 'Please enter a valid number, e.g. 0771234567';
+  }
+
   if (draft.age !== '') {
     const age = Number(draft.age);
     if (!Number.isInteger(age) || age < 1 || age > 18) errors.age = 'Enter an age from 1 to 18';
@@ -109,6 +126,7 @@ export function toGiftCard(draft: GiftCardDraft): GiftCard {
     age: draft.age === '' ? null : Number(draft.age),
     partyDate: draft.partyDate,
     message: cleanCardText(draft.message),
+    whatsapp: cleanPhone(draft.whatsapp),
   };
 }
 
@@ -119,6 +137,7 @@ export function sameGiftCard(a: GiftCard | null | undefined, b: GiftCard | null 
     a.childName === b.childName &&
     a.age === b.age &&
     a.partyDate === b.partyDate &&
-    a.message === b.message
+    a.message === b.message &&
+    (a.whatsapp ?? null) === (b.whatsapp ?? null)
   );
 }

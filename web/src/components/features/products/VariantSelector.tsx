@@ -50,9 +50,11 @@ export function VariantSelector({
           );
         })}
       </div>
-      <p className="mt-2 text-[0.74rem] text-brand-ink-soft">
-        Strikethrough variants are currently out of stock.
-      </p>
+      {variants.some((v) => v.stockQuantity === 0) && (
+        <p className="mt-2 text-[0.74rem] text-brand-ink-soft">
+          Crossed-out options are out of stock.
+        </p>
+      )}
     </div>
   );
 }
