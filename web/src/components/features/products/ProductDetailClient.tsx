@@ -8,6 +8,7 @@ import { GiftWhatsAppLink } from '@/components/features/gift-cards/GiftWhatsAppL
 import { GiftCount } from '@/components/features/gift-cards/GiftCount';
 import { useGiftCardDraft } from '@/hooks/useGiftCardDraft';
 import { GIFT_CARD_MIN_GIFTS } from '@/lib/giftCard';
+import { trackMeta, trackShoppingEvent } from '@/lib/metaPixel';
 import { useCartStore } from '@/stores/cartStore';
 import { VariantSelector } from './VariantSelector';
 import { QuantitySelector } from './QuantitySelector';
@@ -19,12 +20,6 @@ import {
   type VariantStageOption,
 } from './MultiStageSelector';
 import type { Product, Variant } from '@/types/catalog';
-
-declare global {
-  interface Window {
-    fbq?: (...args: unknown[]) => void;
-  }
-}
 
 function discountPercent(price: number, compareAt: number) {
   return Math.round(((compareAt - price) / compareAt) * 100);
@@ -96,8 +91,9 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
 
   // Meta Pixel: ViewContent
   useEffect(() => {
-    window.fbq?.('track', 'ViewContent', {
+    trackMeta('ViewContent', {
       content_ids: [product.id],
+      contents: [{ id: product.id, quantity: 1, item_price: product.price }],
       content_name: product.name,
       content_category: product.category.name,
       content_type: 'product',
@@ -129,15 +125,13 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
       }
 
       // Meta Pixel: AddToCart (multi-stage)
-      window.fbq?.('track', 'AddToCart', {
-        content_ids: [product.id],
-        content_name: product.name,
-        content_category: product.category.name,
-        content_type: 'product',
-        num_items: pendingPacks.length,
-        value: pendingPacks.reduce((sum, p) => sum + (p.priceOverride ?? product.price), 0),
-        currency: 'LKR',
-      });
+      const packsValue = pendingPacks.reduce((sum, p) => sum + (p.priceOverride ?? product.price), 0);
+      trackShoppingEvent(
+        'AddToCart',
+        packsValue,
+        [{ id: product.id, quantity: pendingPacks.length, item_price: packsValue / pendingPacks.length }],
+        { content_name: product.name, content_category: product.category.name }
+      );
 
       setPendingPacks([]);
       setSelectedStage1Option(null);
@@ -160,15 +154,12 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
       );
 
       // Meta Pixel: AddToCart
-      window.fbq?.('track', 'AddToCart', {
-        content_ids: [product.id],
-        content_name: product.name,
-        content_category: product.category.name,
-        content_type: 'product',
-        num_items: quantity,
-        value: activePrice * quantity,
-        currency: 'LKR',
-      });
+      trackShoppingEvent(
+        'AddToCart',
+        activePrice * quantity,
+        [{ id: product.id, quantity, item_price: activePrice }],
+        { content_name: product.name, content_category: product.category.name }
+      );
 
       toast.success(`${product.name} added to cart!`);
       if (giftCard) giftCardState.reset();

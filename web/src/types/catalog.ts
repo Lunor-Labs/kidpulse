@@ -230,6 +230,8 @@ export interface CheckoutResult {
   accessKey: string;
   createdAccount: boolean;
   emailVerificationSent: boolean;
+  /** Staff or test order: not reported to Meta. */
+  isTestOrder?: boolean;
 }
 
 export interface CheckoutShippingInput {
@@ -258,6 +260,8 @@ export interface CheckoutInput {
   paymentMethod: PaymentMethod;
   couponCode?: string | null;
   notes?: string | null;
+  /** Meta cookies, so the server can match the sale to an ad. */
+  meta?: { fbp: string | null; fbc: string | null } | null;
 }
 
 export interface PayHereStartFields {

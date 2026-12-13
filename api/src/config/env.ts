@@ -4,6 +4,9 @@ import { z } from 'zod';
 
 dotenv.config({ path: path.resolve(process.cwd(), '../.env') });
 
+/** Docker compose passes an unset ${VAR} as '', which must count as not set. */
+const blankAsUnset = (value: unknown) => (value === '' ? undefined : value);
+
 const schema = z.object({
   PORT: z.coerce.number().default(4000),
   DATABASE_URL: z.string().min(1),
@@ -62,6 +65,15 @@ const schema = z.object({
   API_PUBLIC_URL: z.string().default('http://localhost:4000'),
   PAYHERE_MERCHANT_ID: z.string().optional(),
   PAYHERE_MERCHANT_SECRET: z.string().optional(),
+  // Meta (Facebook) Conversions API. Tracking is off until the access token is set.
+  META_PIXEL_ID: z.preprocess(blankAsUnset, z.string().default('2410610373041770')),
+  META_CAPI_ACCESS_TOKEN: z.preprocess(blankAsUnset, z.string().optional()),
+  META_GRAPH_VERSION: z.preprocess(blankAsUnset, z.string().default('v23.0')),
+  // From Events Manager > Test events; set only while testing, then remove.
+  // TEMPORARY: Meta test code for Harith's testing (13 Dec 2026). Remove after the test.
+  META_TEST_EVENT_CODE: z.preprocess(blankAsUnset, z.string().default('TEST60867')),
+  // Extra emails (comma-separated) whose orders are tests; staff emails are always skipped.
+  META_IGNORE_EMAILS: z.preprocess(blankAsUnset, z.string().optional()),
   PAYHERE_SANDBOX: z
     .string()
     .default('true')

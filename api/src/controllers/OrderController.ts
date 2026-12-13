@@ -16,7 +16,12 @@ export class OrderController {
   checkout = async (req: Request, res: Response, next: NextFunction) => {
     try {
       const body = res.locals.body as CheckoutInput;
-      const result = await this.orderService.checkout(req.user ?? null, body);
+      const result = await this.orderService.checkout(req.user ?? null, body, {
+        ip: req.ip,
+        userAgent: req.get('user-agent') ?? null,
+        fbp: body.meta?.fbp ?? null,
+        fbc: body.meta?.fbc ?? null,
+      });
       res.status(201).json({ data: result });
     } catch (error) {
       next(error);

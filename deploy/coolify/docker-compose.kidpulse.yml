@@ -1,49 +1,60 @@
 services:
-  kidpulse-backend:
+  api:
     image: 'ghcr.io/lunor-labs/kidpulse-backend:dev'
-    # `dev` is a moving tag: CI overwrites it on every push. Without this,
-    # `compose up -d` reuses whatever `dev` image is already cached on the host,
-    # so a deploy recreates the container on stale code and still reports success.
-    pull_policy: always
     restart: unless-stopped
+    # `dev` is a moving tag: CI overwrites it on every push. Without this,
+    # `compose up -d` reuses whatever `dev` image is already cached on the host.
+    pull_policy: always
+    healthcheck:
+      test:
+        - CMD
+        - wget
+        - '-qO-'
+        - 'http://localhost:4000/health'
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
     environment:
-      NODE_ENV: production
-      PORT: 4000
       DATABASE_URL: '${DATABASE_URL}'
-      ALLOWED_ORIGINS: '${ALLOWED_ORIGINS}'
-
-      # Auth
       JWT_SECRET: '${JWT_SECRET}'
       JWT_EXPIRES_IN: '${JWT_EXPIRES_IN}'
-
-      # S3-compatible storage
+      PORT: '${PORT}'
+      LOG_LEVEL: '${LOG_LEVEL}'
+      ALLOWED_ORIGINS: '${ALLOWED_ORIGINS}'
+      API_URL: '${API_URL}'
+      API_PUBLIC_URL: '${API_PUBLIC_URL}'
+      SITE_URL: '${SITE_URL}'
+      WEB_BASE_URL: '${WEB_BASE_URL}'
+      RESEND_API_KEY: '${RESEND_API_KEY}'
+      EMAIL_FROM: '${EMAIL_FROM}'
+      SMTP_HOST: '${SMTP_HOST}'
+      SMTP_PORT: '${SMTP_PORT}'
+      SMTP_SECURE: '${SMTP_SECURE}'
+      SMTP_USER: '${SMTP_USER}'
+      SMTP_PASS: '${SMTP_PASS}'
+      PAYHERE_MERCHANT_ID: '${PAYHERE_MERCHANT_ID}'
+      PAYHERE_MERCHANT_SECRET: '${PAYHERE_MERCHANT_SECRET}'
+      PAYHERE_SANDBOX: '${PAYHERE_SANDBOX}'
       S3_ENDPOINT: '${S3_ENDPOINT}'
       S3_REGION: '${S3_REGION}'
       S3_BUCKET: '${S3_BUCKET}'
       S3_ACCESS_KEY_ID: '${S3_ACCESS_KEY_ID}'
       S3_SECRET_ACCESS_KEY: '${S3_SECRET_ACCESS_KEY}'
       S3_PUBLIC_URL: '${S3_PUBLIC_URL}'
-
-      LOG_LEVEL: info
-
-      # Email
-      RESEND_API_KEY: '${RESEND_API_KEY}'
-      SMTP_HOST: '${SMTP_HOST}'
-      SMTP_PORT: '${SMTP_PORT}'
-      SMTP_SECURE: '${SMTP_SECURE}'
-      SMTP_USER: '${SMTP_USER}'
-      SMTP_PASS: '${SMTP_PASS}'
-      EMAIL_FROM: '${EMAIL_FROM}'
-
-      WEB_BASE_URL: '${WEB_BASE_URL}'
-      API_PUBLIC_URL: '${API_PUBLIC_URL}'
-
-      # PayHere
-      PAYHERE_MERCHANT_ID: '${PAYHERE_MERCHANT_ID}'
-      PAYHERE_MERCHANT_SECRET: '${PAYHERE_MERCHANT_SECRET}'
-      PAYHERE_SANDBOX: '${PAYHERE_SANDBOX}'
+      # Meta Conversions API. Set the token in Coolify's environment variables,
+      # never in this file. Blank values use the API's defaults.
+      META_CAPI_ACCESS_TOKEN: '${META_CAPI_ACCESS_TOKEN}'
+      META_PIXEL_ID: '${META_PIXEL_ID}'
+      META_GRAPH_VERSION: '${META_GRAPH_VERSION}'
+      META_TEST_EVENT_CODE: '${META_TEST_EVENT_CODE}'
+      META_IGNORE_EMAILS: '${META_IGNORE_EMAILS}'
+    ports:
+      - '4001:4000'
     networks:
-      - coolify
+      - default
+      - postgres_net
 networks:
-  coolify:
+  postgres_net:
     external: true
+    name: '${DOCKER_NETWORK}'

@@ -10,6 +10,7 @@ import type { CheckoutInput, CheckoutShippingInput } from '../types/accountSchem
 import type { CheckoutResultDto, OrderDto } from '../types/dto';
 import { PromotionsService } from './PromotionsService';
 import { EmailService } from './EmailService';
+import { type MetaBrowserContext, metaConversions } from './MetaConversionsService';
 import { ProfileService } from './ProfileService';
 
 type FullOrderRow = NonNullable<Awaited<ReturnType<OrderService['findOrderWithItems']>>>;
@@ -18,12 +19,14 @@ export class OrderService {
   constructor(
     private promotions = new PromotionsService(),
     private profileService = new ProfileService(),
-    private emailService = new EmailService()
+    private emailService = new EmailService(),
+    private meta = metaConversions
   ) {}
 
   async checkout(
     user: AuthUser | null,
-    input: CheckoutInput
+    input: CheckoutInput,
+    metaContext: MetaBrowserContext = {}
   ): Promise<CheckoutResultDto> {
     const shipping = await this.resolveShipping(user, input);
     const priced = await this.priceItems(input.items);
@@ -124,6 +127,7 @@ export class OrderService {
             shipPostalCode: shipping.postalCode ?? null,
             shipCountry: shipping.country ?? 'Sri Lanka',
             notes: input.notes ?? null,
+            metaContext: { ...metaContext },
             items: {
               create: priced.items.map((item) => ({
                 productId: item.productId,
@@ -211,7 +215,11 @@ export class OrderService {
         logger.warn({ err }, 'Low-stock alert email failed');
       });
 
-      return { order: dto, accessKey, createdAccount, emailVerificationSent };
+      // Card payments count as sales when PayHere confirms them (PayHereService).
+      if (input.paymentMethod !== 'PAYHERE') void this.meta.trackPurchase(created.id);
+      const isTestOrder = await this.meta.isTestEmail(shipping.email).catch(() => false);
+
+      return { order: dto, accessKey, createdAccount, emailVerificationSent, isTestOrder };
     } catch (error) {
       logger.error({ error, userId: effectiveUser?.id }, 'Order creation failed');
       throw new AppError('Unable to place order', 500);

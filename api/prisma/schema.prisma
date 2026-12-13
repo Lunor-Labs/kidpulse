@@ -224,6 +224,9 @@ model Order {
   paymentMethod    String
   paymentStatus    String              @default("UNPAID")
   paymentAttempts  Int                 @default(0)
+  /// Browser details for Meta's Conversions API (ip, userAgent, fbp, fbc), kept so a
+  /// Purchase reported later, when PayHere confirms payment, can still be matched.
+  metaContext      Json?
   subtotal         Decimal             @db.Decimal(10, 2)
   discountAmount   Decimal             @default(0) @db.Decimal(10, 2)
   autoDiscountAmount   Decimal         @default(0) @db.Decimal(10, 2)

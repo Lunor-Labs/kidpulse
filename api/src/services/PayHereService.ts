@@ -4,6 +4,7 @@ import { AppError } from '../lib/AppError';
 import { logger } from '../lib/logger';
 import { prisma } from '../lib/prisma';
 import { EmailService } from './EmailService';
+import { metaConversions } from './MetaConversionsService';
 
 const PAYHERE_LIVE = 'https://www.payhere.lk/pay/checkout';
 const PAYHERE_SANDBOX = 'https://sandbox.payhere.lk/pay/checkout';
@@ -172,6 +173,7 @@ export class PayHereService {
           },
         }),
       ]);
+      void metaConversions.trackPurchase(order.id);
       await this.emailService.sendPaymentReceived(order.shipEmail, {
         orderNumber: order.orderNumber,
         customerName: order.shipFullName,
