@@ -13,8 +13,6 @@ interface FieldProps {
   children: React.ReactNode;
 }
 
-const OWN_MESSAGE = 'own';
-
 const inputClass =
   'w-full rounded-[10px] border border-brand-line bg-white px-3 py-2 text-[1rem] text-brand-ink focus:border-brand-indigo focus:outline-none';
 
@@ -37,7 +35,6 @@ function Field({ id, label, error, className, children }: FieldProps) {
 /** The wording on the card: name, age, party date and message. */
 export function GiftCardFields({ state }: GiftCardFieldsProps) {
   const { draft, errors, today, update } = state;
-  const ownMessage = !READY_MADE_MESSAGES.includes(draft.message);
 
   return (
     <div className="grid grid-cols-2 gap-3">
@@ -106,41 +103,51 @@ export function GiftCardFields({ state }: GiftCardFieldsProps) {
       </Field>
       <Field
         id="gc-message"
-        label="Message"
-        error={ownMessage ? undefined : errors.message}
+        label="Message on the card"
+        error={errors.message}
         className="col-span-2"
       >
-        <select
+        <textarea
           id="gc-message"
-          className={inputClass}
-          value={ownMessage ? OWN_MESSAGE : draft.message}
-          onChange={(e) => update({ message: e.target.value === OWN_MESSAGE ? '' : e.target.value })}
+          rows={2}
+          className={`${inputClass} resize-none leading-snug`}
+          value={draft.message}
+          maxLength={MAX_MESSAGE_LENGTH}
+          placeholder="Type your own message"
+          aria-invalid={!!errors.message}
+          aria-describedby={errors.message ? 'gc-message-error' : 'gc-message-hint'}
+          onChange={(e) => update({ message: e.target.value })}
+        />
+        <div
+          id="gc-message-hint"
+          className="mt-1 flex justify-between gap-2 text-[0.76rem] text-brand-ink-soft"
         >
-          {READY_MADE_MESSAGES.map((message) => (
-            <option key={message}>{message}</option>
-          ))}
-          <option value={OWN_MESSAGE}>Write my own…</option>
-        </select>
+          <span>Type your own, or tap one below.</span>
+          <span>
+            {draft.message.length}/{MAX_MESSAGE_LENGTH}
+          </span>
+        </div>
+        <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label="Ready-made messages">
+          {READY_MADE_MESSAGES.map((message) => {
+            const chosen = draft.message.trim() === message;
+            return (
+              <button
+                key={message}
+                type="button"
+                aria-pressed={chosen}
+                onClick={() => update({ message })}
+                className={`rounded-full border px-3 py-1.5 text-left text-[0.82rem] leading-snug transition-colors ${
+                  chosen
+                    ? 'border-brand-indigo bg-brand-indigo text-white'
+                    : 'border-brand-line bg-white text-brand-ink hover:border-brand-indigo'
+                }`}
+              >
+                {message}
+              </button>
+            );
+          })}
+        </div>
       </Field>
-      {ownMessage && (
-        <Field
-          id="gc-own-message"
-          label={`Your words (${draft.message.length}/${MAX_MESSAGE_LENGTH})`}
-          error={errors.message}
-          className="col-span-2"
-        >
-          <textarea
-            id="gc-own-message"
-            rows={2}
-            className={inputClass}
-            value={draft.message}
-            maxLength={MAX_MESSAGE_LENGTH}
-            aria-invalid={!!errors.message}
-            aria-describedby={errors.message ? 'gc-own-message-error' : undefined}
-            onChange={(e) => update({ message: e.target.value })}
-          />
-        </Field>
-      )}
     </div>
   );
 }
