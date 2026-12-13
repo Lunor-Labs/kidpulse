@@ -72,8 +72,7 @@ describe('return gift designer', () => {
     type(/^child's name/i, 'Senuri');
     type(/whatsapp number/i, '0771234567');
     openDialog();
-    type(/^message/i, 'own');
-    type(/your words/i, 'See you soon!');
+    type(/message on the card/i, 'See you soon!');
     type(/party date/i, daysFromToday(10));
     tick();
     add();
@@ -86,6 +85,16 @@ describe('return gift designer', () => {
       age: null,
       message: 'See you soon!',
     });
+  });
+
+  it('fills the message when a ready-made one is tapped, and still lets you edit it', () => {
+    openDialog();
+    fireEvent.click(screen.getByRole('button', { name: 'You made my birthday magical!' }));
+    const box = screen.getByLabelText(/message on the card/i) as HTMLTextAreaElement;
+    expect(box.value).toBe('You made my birthday magical!');
+    expect(screen.getByRole('button', { name: 'You made my birthday magical!' })).toHaveAttribute('aria-pressed', 'true');
+    type(/message on the card/i, 'You made my day!');
+    expect(box.value).toBe('You made my day!');
   });
 
   it('will not add until the spelling is checked, and asks again after an edit', () => {
