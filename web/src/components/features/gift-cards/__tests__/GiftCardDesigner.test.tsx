@@ -5,13 +5,27 @@ import { colomboToday } from '@/lib/giftCard';
 import { useCartStore } from '@/stores/cartStore';
 import type { Product } from '@/types/catalog';
 
-vi.mock('@/components/features/products/WishlistButton', () => ({ WishlistButton: () => null }));
+vi.mock('@/components/features/products/WishlistButton', () => ({
+  WishlistButton: () => null,
+}));
 
 const product: Product = {
-  id: 'p1', name: 'Return Gifts', slug: 'return-gifts', description: '', price: 500,
-  compareAtPrice: null, sku: 'RG', stockQuantity: 60, ageRangeMin: null, ageRangeMax: null,
-  isFeatured: false, isBestSeller: false, isPersonalizable: true,
-  category: { id: 'c', name: 'Kits', slug: 'kits' }, images: [], variants: [],
+  id: 'p1',
+  name: 'Return Gifts',
+  slug: 'return-gifts',
+  description: '',
+  price: 500,
+  compareAtPrice: null,
+  sku: 'RG',
+  stockQuantity: 60,
+  ageRangeMin: null,
+  ageRangeMax: null,
+  isFeatured: false,
+  isBestSeller: false,
+  isPersonalizable: true,
+  category: { id: 'c', name: 'Kits', slug: 'kits' },
+  images: [],
+  variants: [],
 };
 
 function daysFromToday(days: number): string {
@@ -23,15 +37,25 @@ function daysFromToday(days: number): string {
 const type = (label: RegExp, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
 const add = () => fireEvent.click(screen.getByRole('button', { name: /add to cart/i }));
-const openDialog = () => fireEvent.click(screen.getByRole('button', { name: /add card details/i }));
+const openDialog = () => {
+  // Cards come with 10 or more gifts.
+  if (Number((screen.getByLabelText(/number of gifts/i) as HTMLInputElement).value) < 10) {
+    type(/number of gifts/i, '10');
+  }
+  fireEvent.click(screen.getByRole('button', { name: /add card details/i }));
+};
 const tick = () => fireEvent.click(screen.getByRole('checkbox'));
 
 describe('return gift designer', () => {
   beforeEach(() => {
     useCartStore.setState({ items: [] });
     // jsdom has no modal dialogs.
-    HTMLDialogElement.prototype.showModal = function () { this.open = true; };
-    HTMLDialogElement.prototype.close = function () { this.open = false; };
+    HTMLDialogElement.prototype.showModal = function () {
+      this.open = true;
+    };
+    HTMLDialogElement.prototype.close = function () {
+      this.open = false;
+    };
     render(<ProductDetailClient product={product} />);
   });
 
@@ -46,6 +70,7 @@ describe('return gift designer', () => {
   it('adds the gifts with their card', () => {
     type(/number of gifts/i, '20');
     type(/^child's name/i, 'Senuri');
+    type(/whatsapp number/i, '0771234567');
     openDialog();
     type(/^message/i, 'own');
     type(/your words/i, 'See you soon!');
@@ -55,12 +80,18 @@ describe('return gift designer', () => {
     const [item] = useCartStore.getState().items;
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(item.quantity).toBe(20);
-    expect(item.giftCard).toMatchObject({ childName: 'Senuri', age: null, message: 'See you soon!' });
+    expect(item.giftCard).toMatchObject({
+      childName: 'Senuri',
+      whatsapp: '0771234567',
+      age: null,
+      message: 'See you soon!',
+    });
   });
 
   it('will not add until the spelling is checked, and asks again after an edit', () => {
     openDialog();
     type(/^child's name/i, 'Senuri');
+    type(/whatsapp number/i, '0771234567');
     type(/party date/i, daysFromToday(10));
     tick();
     type(/^child's name/i, 'Senurri');
@@ -69,16 +100,26 @@ describe('return gift designer', () => {
     expect(screen.getByText(/tick this box/i)).toBeInTheDocument();
   });
 
+  it('adds fewer than 10 gifts without a card', () => {
+    expect(screen.getByRole('heading', { name: /10\+ gifts/ })).toBeInTheDocument();
+    type(/number of gifts/i, '5');
+    add();
+    const [item] = useCartStore.getState().items;
+    expect(item.quantity).toBe(5);
+    expect(item.giftCard).toBeNull();
+  });
+
   it('offers WhatsApp instead when the party is too soon', () => {
     openDialog();
     type(/^child's name/i, 'Senuri');
+    type(/whatsapp number/i, '0771234567');
     type(/party date/i, daysFromToday(4));
     tick();
     add();
     expect(useCartStore.getState().items).toHaveLength(0);
     expect(screen.getByRole('link', { name: /ask on whatsapp/i })).toHaveAttribute(
       'href',
-      expect.stringContaining('wa.me/94722559612')
+      expect.stringContaining('wa.me/94722559612'),
     );
   });
 });

@@ -4,6 +4,8 @@ import { GIFT_CARD_DESIGN_IDS, eventLine } from './giftCardDesigns';
 
 /** Days we need between the order and the party to print, pack and deliver. */
 export const GIFT_CARD_NOTICE_DAYS = 5;
+/** Cards are designed for orders of at least this many gifts. */
+export const GIFT_CARD_MIN_GIFTS = 10;
 const MAX_DAYS_AHEAD = 365;
 
 // The print font has English and Western European letters only. Anything else
@@ -36,6 +38,13 @@ export const giftCardSchema = z.object({
   age: z.number().int().min(1).max(18).nullable(),
   partyDate: z.iso.date(),
   message: cardText(120, 'Card message'),
+  /** Parent's WhatsApp, for questions about the order; not printed. Older orders have none. */
+  whatsapp: z
+    .string()
+    .transform((v) => v.replace(/[\s\-()]/g, ''))
+    .refine((v) => /^\+?\d{9,15}$/.test(v), 'Please enter a valid WhatsApp number')
+    .nullable()
+    .optional(),
 });
 
 export type GiftCard = z.infer<typeof giftCardSchema>;
@@ -61,6 +70,7 @@ export function daysUntilParty(partyDate: string, now: Date): number {
 interface GiftCardLine {
   productName: string;
   isPersonalizable: boolean;
+  quantity: number;
   giftCard: GiftCard | null;
 }
 
@@ -70,17 +80,18 @@ export function assertGiftCardRules(
   paymentMethod: string,
   now: Date = new Date()
 ): void {
-  for (const { productName, isPersonalizable, giftCard } of lines) {
-    if (isPersonalizable && !giftCard) {
-      throw new AppError(
-        `Please remove "${productName}" from your cart and add it again with your thank-you card`,
-        400
-      );
-    }
+  for (const { productName, isPersonalizable, quantity, giftCard } of lines) {
+    // Smaller orders, or customers who skip the card, buy the gifts as they are.
     if (!giftCard) continue;
     if (!isPersonalizable) {
       throw new AppError(
         `"${productName}" no longer comes with a thank-you card. Please remove it and add it again`,
+        400
+      );
+    }
+    if (quantity < GIFT_CARD_MIN_GIFTS) {
+      throw new AppError(
+        `Thank-you cards come with ${GIFT_CARD_MIN_GIFTS} or more gifts. Please add more "${productName}", or remove it and add it again without a card`,
         400
       );
     }

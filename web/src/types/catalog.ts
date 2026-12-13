@@ -139,6 +139,8 @@ export interface GiftCard {
   /** YYYY-MM-DD */
   partyDate: string;
   message: string;
+  /** Parent's WhatsApp, for questions about the order; not printed. Missing on older orders. */
+  whatsapp?: string | null;
 }
 
 export interface OrderItem {

@@ -3,10 +3,16 @@ import { resolve } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { useCartStore } from '@/stores/cartStore';
 import { EMPTY_GIFT_CARD, isTooSoon, toGiftCard, validateGiftCard } from '../giftCard';
+import { customerWhatsappLink } from '../contact';
 import { eventLine } from '../giftCardDesigns';
 
 const TODAY = '2026-12-11';
-const GOOD = { ...EMPTY_GIFT_CARD, childName: 'Senuri', partyDate: '2026-12-20' };
+const GOOD = {
+  ...EMPTY_GIFT_CARD,
+  childName: 'Senuri',
+  partyDate: '2026-12-20',
+  whatsapp: '077 123 4567',
+};
 
 describe('gift card designs', () => {
   it('are the same file the API prints from', () => {
@@ -29,7 +35,11 @@ describe('validateGiftCard', () => {
   });
 
   it('needs a name and a date', () => {
-    expect(Object.keys(validateGiftCard(EMPTY_GIFT_CARD, TODAY))).toEqual(['childName', 'partyDate']);
+    expect(Object.keys(validateGiftCard(EMPTY_GIFT_CARD, TODAY))).toEqual([
+      'childName',
+      'whatsapp',
+      'partyDate',
+    ]);
   });
 
   it('needs five days before the party', () => {
@@ -47,9 +57,22 @@ describe('validateGiftCard', () => {
     expect(toGiftCard(curly).message).toBe("You're the best - thanks...");
   });
 
+  it('checks the WhatsApp number', () => {
+    expect(validateGiftCard({ ...GOOD, whatsapp: '12345' }, TODAY).whatsapp).toBeDefined();
+    expect(validateGiftCard({ ...GOOD, whatsapp: '+44 7700 900123' }, TODAY)).toEqual({});
+    expect(toGiftCard(GOOD).whatsapp).toBe('0771234567');
+  });
+
   it('refuses odd ages', () => {
     expect(validateGiftCard({ ...GOOD, age: '0' }, TODAY).age).toBeDefined();
     expect(validateGiftCard({ ...GOOD, age: '2.5' }, TODAY).age).toBeDefined();
+  });
+});
+
+describe('customerWhatsappLink', () => {
+  it('adds the Sri Lanka code to local numbers', () => {
+    expect(customerWhatsappLink('0771234567')).toBe('https://wa.me/94771234567');
+    expect(customerWhatsappLink('+447700900123')).toBe('https://wa.me/447700900123');
   });
 });
 

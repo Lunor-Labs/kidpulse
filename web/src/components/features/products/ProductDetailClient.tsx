@@ -7,6 +7,7 @@ import { GiftCardSamples } from '@/components/features/gift-cards/GiftCardSample
 import { GiftWhatsAppLink } from '@/components/features/gift-cards/GiftWhatsAppLink';
 import { GiftCount } from '@/components/features/gift-cards/GiftCount';
 import { useGiftCardDraft } from '@/hooks/useGiftCardDraft';
+import { GIFT_CARD_MIN_GIFTS } from '@/lib/giftCard';
 import { useCartStore } from '@/stores/cartStore';
 import { VariantSelector } from './VariantSelector';
 import { QuantitySelector } from './QuantitySelector';
@@ -64,6 +65,8 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
   const isPersonalizable = product.isPersonalizable === true && !hasMultiStage;
   const giftCardState = useGiftCardDraft();
   const [cardOpen, setCardOpen] = useState(false);
+  // Thank-you cards come with bigger orders only.
+  const withCard = isPersonalizable && quantity >= GIFT_CARD_MIN_GIFTS;
 
   let activePrice = product.price;
   let activeCompareAt = product.compareAtPrice;
@@ -104,8 +107,8 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
   }, [product.id, product.name, product.category.name, product.price]);
 
   const handleAddToCart = () => {
-    const giftCard = isPersonalizable ? giftCardState.submit() : null;
-    if (isPersonalizable && !giftCard) return; // the pop-up shows what is missing
+    const giftCard = withCard ? giftCardState.submit() : null;
+    if (withCard && !giftCard) return; // the pop-up shows what is missing
     setCardOpen(false);
     if (hasMultiStage && pendingPacks.length > 0) {
       for (const pack of pendingPacks) {
@@ -301,7 +304,7 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
       )}
 
       <button
-        onClick={isPersonalizable ? () => setCardOpen(true) : handleAddToCart}
+        onClick={withCard ? () => setCardOpen(true) : handleAddToCart}
         disabled={!canAddToCart}
         className="mb-3 w-full rounded-[14px] bg-brand-indigo py-4 text-[1rem] font-bold text-white transition-colors hover:bg-brand-indigo-soft disabled:cursor-not-allowed disabled:opacity-50"
       >
@@ -311,7 +314,7 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
             ? 'Select your pack to continue'
             : hasMultiStage
               ? `🛒 Add ${pendingPacks.length} pack${pendingPacks.length > 1 ? 's' : ''} to Cart`
-              : isPersonalizable
+              : withCard
                 ? 'Add card details & continue'
                 : '🛒 Add to Cart'}
       </button>

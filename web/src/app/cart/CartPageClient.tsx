@@ -4,6 +4,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useSyncExternalStore } from 'react';
 import { GiftCardSummary } from '@/components/features/gift-cards/GiftCardSummary';
+import { GIFT_CARD_MIN_GIFTS } from '@/lib/giftCard';
 import { selectItemCount, useCartStore } from '@/stores/cartStore';
 
 function useHasHydrated(): boolean {
@@ -96,6 +97,11 @@ export function CartPageClient() {
                   {formatLKR(item.price)} each
                 </div>
                 {item.giftCard && <GiftCardSummary card={item.giftCard} />}
+                {item.giftCard && item.quantity < GIFT_CARD_MIN_GIFTS && (
+                  <p className="mt-1 text-[0.78rem] font-semibold text-brand-berry">
+                    Thank-you cards come with {GIFT_CARD_MIN_GIFTS} or more gifts. Please add more.
+                  </p>
+                )}
               </div>
               <div className="flex items-center gap-2">
                 <button
