@@ -8,7 +8,7 @@ import { GiftWhatsAppLink } from '@/components/features/gift-cards/GiftWhatsAppL
 import { GiftCount } from '@/components/features/gift-cards/GiftCount';
 import { useGiftCardDraft } from '@/hooks/useGiftCardDraft';
 import { GIFT_CARD_MIN_GIFTS } from '@/lib/giftCard';
-import { trackMeta, trackShoppingEvent } from '@/lib/metaPixel';
+import { trackShoppingEvent } from '@/lib/metaPixel';
 import { useCartStore } from '@/stores/cartStore';
 import { VariantSelector } from './VariantSelector';
 import { QuantitySelector } from './QuantitySelector';
@@ -89,17 +89,14 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
     ? removeFirstImage(product.description)
     : product.description;
 
-  // Meta Pixel: ViewContent
+  // Meta: ViewContent, from the browser and the server with the same event id
   useEffect(() => {
-    trackMeta('ViewContent', {
-      content_ids: [product.id],
-      contents: [{ id: product.id, quantity: 1, item_price: product.price }],
-      content_name: product.name,
-      content_category: product.category.name,
-      content_type: 'product',
-      value: product.price,
-      currency: 'LKR',
-    });
+    trackShoppingEvent(
+      'ViewContent',
+      product.price,
+      [{ id: product.id, quantity: 1, item_price: product.price }],
+      { content_name: product.name, content_category: product.category.name }
+    );
   }, [product.id, product.name, product.category.name, product.price]);
 
   const handleAddToCart = () => {

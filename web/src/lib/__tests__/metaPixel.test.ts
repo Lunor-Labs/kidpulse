@@ -62,6 +62,23 @@ describe('metaPixel', () => {
     );
   });
 
+  it('sends ViewContent with the product name to the pixel and the server', () => {
+    trackShoppingEvent('ViewContent', 500, [{ id: 'p1', quantity: 1, item_price: 500 }], {
+      content_name: 'Paint Kit',
+    });
+    expect(fbq).toHaveBeenCalledTimes(1);
+    const [, name, params, opts] = fbq.mock.calls[0];
+    expect(name).toBe('ViewContent');
+    expect(params).toEqual(
+      expect.objectContaining({ content_ids: ['p1'], content_name: 'Paint Kit', content_type: 'product', value: 500, currency: 'LKR' })
+    );
+    expect(post).toHaveBeenCalledWith(
+      '/api/v1/meta/events',
+      expect.objectContaining({ eventName: 'ViewContent', eventId: opts.eventID, contentName: 'Paint Kit' }),
+      null
+    );
+  });
+
   it('skips staff', () => {
     useAuthStore.getState().setSession(
       { id: 's', email: 'a@b.lk', fullName: null, role: 'super_admin' },

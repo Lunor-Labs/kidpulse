@@ -11,8 +11,9 @@ export const metaCookiesSchema = z.object({ fbp: cookie, fbc: cookie });
 export const checkoutMetaSchema = metaCookiesSchema.nullable().optional().catch(null);
 
 export const metaEventSchema = metaCookiesSchema.extend({
-  eventName: z.enum(['AddToCart', 'InitiateCheckout']),
+  eventName: z.enum(['ViewContent', 'AddToCart', 'InitiateCheckout']),
   eventId: z.string().trim().min(8).max(64),
+  contentName: z.string().trim().max(200).nullable().optional(),
   sourceUrl: z.string().trim().url().max(500).nullable().optional(),
   value: z.number().nonnegative().max(10_000_000),
   contents: z

@@ -22,6 +22,7 @@ metaRouter.post(
         eventId: body.eventId,
         value: body.value,
         contents: body.contents,
+        contentName: body.contentName,
         context: {
           ip: req.ip,
           userAgent: req.get('user-agent') ?? null,

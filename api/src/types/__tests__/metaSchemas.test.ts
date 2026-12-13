@@ -18,6 +18,12 @@ describe('checkoutMetaSchema', () => {
 });
 
 describe('metaEventSchema', () => {
+  it('accepts ViewContent with a product name', () => {
+    const r = metaEventSchema.safeParse({ eventName: 'ViewContent', eventId: 'abcdefgh', value: 500, contentName: 'Paint Kit', contents: [{ id: 'p', quantity: 1 }] });
+    expect(r.success && r.data.contentName).toBe('Paint Kit');
+  });
+
+
   it('still rejects events that are not ours', () => {
     expect(
       metaEventSchema.safeParse({ eventName: 'Purchase', eventId: 'abcdefgh', value: 1, contents: [{ id: 'p', quantity: 1 }] })
