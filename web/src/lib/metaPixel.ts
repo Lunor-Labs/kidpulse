@@ -50,7 +50,9 @@ export function getMetaCookies(): MetaCookies {
     const fbclid = new URLSearchParams(window.location.search).get('fbclid');
     if (fbclid) fbc = `fb.1.${Date.now()}.${fbclid}`;
   }
-  return { fbp: readCookie('_fbp'), fbc };
+  // Keep odd values out of checkout; the server ignores them anyway.
+  const tidy = (v: string | null) => (v && v.length <= 1000 ? v : null);
+  return { fbp: tidy(readCookie('_fbp')), fbc: tidy(fbc) };
 }
 
 export function newEventId(): string {
