@@ -1,9 +1,14 @@
 import { z } from 'zod';
 
-const cookie = z.string().trim().max(200).nullable().optional();
+// fbc carries Facebook's fbclid, which can be long. A bad value is dropped, never
+// rejected: tracking must not stop a checkout.
+const cookie = z.string().trim().max(1000).nullable().optional().catch(null);
 
 /** Meta's _fbp and _fbc cookies, read by the browser and passed on. */
 export const metaCookiesSchema = z.object({ fbp: cookie, fbc: cookie });
+
+/** For checkout: anything wrong with the Meta details is ignored. */
+export const checkoutMetaSchema = metaCookiesSchema.nullable().optional().catch(null);
 
 export const metaEventSchema = metaCookiesSchema.extend({
   eventName: z.enum(['AddToCart', 'InitiateCheckout']),

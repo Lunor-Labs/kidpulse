@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { giftCardSchema } from '../lib/giftCard';
-import { metaCookiesSchema } from './metaSchemas';
+import { checkoutMetaSchema } from './metaSchemas';
 
 export const profileUpdateSchema = z.object({
   fullName: z.string().trim().min(1).max(120).nullable().optional(),
@@ -74,7 +74,7 @@ export const checkoutSchema = z.object({
   couponCode: z.string().trim().max(40).nullable().optional(),
   notes: z.string().trim().max(500).nullable().optional(),
   /** Meta cookies for ad tracking; optional. */
-  meta: metaCookiesSchema.nullable().optional(),
+  meta: checkoutMetaSchema,
 });
 
 export type CheckoutInput = z.infer<typeof checkoutSchema>;
