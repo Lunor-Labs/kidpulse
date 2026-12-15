@@ -135,10 +135,20 @@ export class MetaConversionsService {
         body: JSON.stringify(body),
         signal: AbortSignal.timeout(8000),
       });
+      const text = await res.text().catch(() => '');
       if (!res.ok) {
-        const text = await res.text().catch(() => '');
-        logger.warn({ status: res.status, body: text.slice(0, 500), event: event.eventName }, 'Meta Conversions API rejected an event');
+        logger.warn(
+          { status: res.status, body: text.slice(0, 500), event: event.eventName, eventId: event.eventId },
+          'Meta Conversions API rejected an event'
+        );
+        return;
       }
+      // Purchases are few and worth seeing in the logs; the rest would be noise.
+      const log = event.eventName === 'Purchase' ? logger.info.bind(logger) : logger.debug.bind(logger);
+      log(
+        { event: event.eventName, eventId: event.eventId, value: event.value, test: Boolean(env.META_TEST_EVENT_CODE), meta: text.slice(0, 200) },
+        'Meta Conversions API accepted an event'
+      );
     } catch (err) {
       logger.warn({ err, event: event.eventName }, 'Meta Conversions API call failed');
     }
@@ -149,13 +159,23 @@ export class MetaConversionsService {
    * delivery. The order number is the event id, matching the browser's Purchase.
    */
   async trackPurchase(orderId: string): Promise<void> {
-    if (!this.isEnabled()) return;
+    if (!this.isEnabled()) {
+      logger.info({ orderId }, 'Meta Purchase not sent: META_CAPI_ACCESS_TOKEN is not set');
+      return;
+    }
     try {
       const order = await prisma.order.findUnique({
         where: { id: orderId },
         include: { items: true },
       });
-      if (!order || (await this.isTestEmail(order.shipEmail))) return;
+      if (!order) {
+        logger.warn({ orderId }, 'Meta Purchase not sent: order not found');
+        return;
+      }
+      if (await this.isTestEmail(order.shipEmail)) {
+        logger.info({ orderNumber: order.orderNumber }, 'Meta Purchase not sent: test order');
+        return;
+      }
       const context = (order.metaContext ?? {}) as MetaBrowserContext;
       await this.send({
         eventName: 'Purchase',

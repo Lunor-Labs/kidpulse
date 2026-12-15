@@ -148,7 +148,7 @@ export function trackPurchaseOnce(purchase: MetaPurchase): void {
 /** Keeps a card sale until PayHere sends the shopper back to the success page. */
 export function savePendingPurchase(purchase: MetaPurchase): void {
   try {
-    sessionStorage.setItem(PENDING_KEY, JSON.stringify(purchase));
+    localStorage.setItem(PENDING_KEY, JSON.stringify(purchase));
   } catch {
     /* ignore */
   }
@@ -156,11 +156,11 @@ export function savePendingPurchase(purchase: MetaPurchase): void {
 
 export function takePendingPurchase(orderNumber: string): MetaPurchase | null {
   try {
-    const raw = sessionStorage.getItem(PENDING_KEY);
+    const raw = localStorage.getItem(PENDING_KEY);
     if (!raw) return null;
     const purchase = JSON.parse(raw) as MetaPurchase;
     if (purchase.orderNumber !== orderNumber) return null;
-    sessionStorage.removeItem(PENDING_KEY);
+    localStorage.removeItem(PENDING_KEY);
     return purchase;
   } catch {
     return null;
