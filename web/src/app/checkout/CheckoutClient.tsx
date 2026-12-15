@@ -107,7 +107,7 @@ export function CheckoutClient() {
   const [selectedAddressId, setSelectedAddressId] = useState<string | null>(null);
   const [shipping, setShipping] = useState<ShippingForm>(EMPTY_SHIPPING);
   const [touched, setTouched] = useState<Partial<Record<keyof ShippingForm, boolean>>>({});
-  const [chosenMethod, setChosenMethod] = useState<PaymentMethod>('COD');
+  const [chosenMethod, setChosenMethod] = useState<PaymentMethod>('PAYHERE');
   const [couponCode, setCouponCode] = useState('');
   const [coupon, setCoupon] = useState<CouponValidation | null>(null);
   const [couponError, setCouponError] = useState<string | null>(null);
@@ -576,17 +576,17 @@ export function CheckoutClient() {
             <div className="space-y-2">
               {(
                 [
-                  { key: 'COD', label: 'Cash on Delivery', hint: 'Pay when your order arrives' },
-                  {
-                    key: 'BANK_TRANSFER',
-                    label: 'Bank transfer',
-                    hint: "We'll email you the bank details after checkout",
-                  },
                   {
                     key: 'PAYHERE',
                     label: 'Card / online payment (PayHere)',
                     hint: 'Secure card payment via PayHere',
                   },
+                  {
+                    key: 'BANK_TRANSFER',
+                    label: 'Bank transfer',
+                    hint: "We'll email you the bank details after checkout",
+                  },
+                  { key: 'COD', label: 'Cash on Delivery', hint: 'Pay when your order arrives' },
                 ] as Array<{ key: PaymentMethod; label: string; hint: string; disabled?: boolean }>
               )
                 .filter((opt) => !(hasGiftCards && opt.key === 'COD'))
