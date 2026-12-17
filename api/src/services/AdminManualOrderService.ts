@@ -181,6 +181,7 @@ export class AdminManualOrderService {
               stageStockTaken: item.stageStockTaken ?? undefined,
               giftCard: item.giftCard ?? undefined,
               unitCost: item.unitCost,
+              unitPackaging: item.unitPackaging,
               addOnCost: lineAddOnCost(Boolean(item.giftCard), item.quantity, costSettings),
             })),
           },

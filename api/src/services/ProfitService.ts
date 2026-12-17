@@ -25,6 +25,9 @@ export interface ProfitSummaryDto {
   costs: {
     items: number;
     addOns: number;
+    /** Each product's own packaging. */
+    productPackaging: number;
+    /** Parcel packaging, once per order. */
     packaging: number;
     courier: number;
     paymentFees: number;
@@ -71,7 +74,14 @@ export class ProfitService {
             paymentFeeActual: true,
             costsRecordedAt: true,
             items: {
-              select: { productId: true, lineTotal: true, quantity: true, unitCost: true, addOnCost: true },
+              select: {
+                productId: true,
+                lineTotal: true,
+                quantity: true,
+                unitCost: true,
+                addOnCost: true,
+                unitPackaging: true,
+              },
             },
           },
         }),
@@ -87,7 +97,15 @@ export class ProfitService {
 
       const keys = bucketKeys(range.from, range.to, range.bucket);
       const buckets = new Map(keys.map((k) => [k, { revenue: 0, orderProfit: 0, expenses: 0 }]));
-      const costs = { items: 0, addOns: 0, packaging: 0, courier: 0, paymentFees: 0, total: 0 };
+      const costs = {
+        items: 0,
+        addOns: 0,
+        productPackaging: 0,
+        packaging: 0,
+        courier: 0,
+        paymentFees: 0,
+        total: 0,
+      };
       let revenue = 0;
       let profitSum = 0;
       let estimatedOrders = 0;
@@ -108,12 +126,14 @@ export class ProfitService {
             quantity: l.quantity,
             unitCost: l.unitCost === null ? null : Number(l.unitCost),
             addOnCost: Number(l.addOnCost),
+            unitPackaging: Number(l.unitPackaging),
           })),
         });
         revenue += p.revenue;
         profitSum += p.profit;
         costs.items += p.itemCost;
         costs.addOns += p.addOnCost;
+        costs.productPackaging += p.itemPackaging;
         costs.packaging += p.packagingCost;
         costs.courier += p.courierCost;
         costs.paymentFees += p.paymentFee;
@@ -158,6 +178,7 @@ export class ProfitService {
         costs: {
           items: round2(costs.items),
           addOns: round2(costs.addOns),
+          productPackaging: round2(costs.productPackaging),
           packaging: round2(costs.packaging),
           courier: round2(costs.courier),
           paymentFees: round2(costs.paymentFees),

@@ -29,8 +29,8 @@ const FIELDS: Array<{ key: keyof CostSettings; label: string; help: string; unit
   },
   {
     key: 'packagingCost',
-    label: 'Packaging per order',
-    help: 'Box, bubble wrap, tape, stickers.',
+    label: 'Parcel packaging per order',
+    help: 'Outer box, bubble wrap and tape for the parcel. Each product’s own packaging is set under Product costs.',
     unit: 'LKR',
   },
   {

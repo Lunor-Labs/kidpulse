@@ -18,20 +18,25 @@ export interface ProductCostRow {
   isActive: boolean;
   price: number;
   costPrice: number | null;
+  packagingCost: number | null;
   options: Array<{
     type: 'VARIANT' | 'PACK';
     id: string;
     label: string;
     price: number;
     costPrice: number | null;
+    packagingCost: number | null;
     isActive: boolean;
   }>;
 }
 
+export type ProductCostField = 'costPrice' | 'packagingCost';
+
 export interface ProductCostChange {
   type: CostTargetType;
   id: string;
-  costPrice: number | null;
+  field: ProductCostField;
+  value: number | null;
 }
 
 export interface CostHistoryItem {
@@ -57,6 +62,9 @@ export interface OrderProfit {
   revenue: number;
   itemCost: number;
   addOnCost: number;
+  /** Each product's own packaging. */
+  itemPackaging: number;
+  /** Parcel packaging, once per order. */
   packagingCost: number;
   courierCost: number;
   paymentFee: number;
@@ -77,6 +85,7 @@ export interface OrderCostDetail {
     lineTotal: number;
     revenue: number;
     unitCost: number | null;
+    unitPackaging: number;
     addOnCost: number;
     cost: number | null;
     profit: number | null;
@@ -92,7 +101,12 @@ export interface OrderCostDetail {
 }
 
 export interface OrderCostsUpdate {
-  items?: Array<{ id: string; unitCost: number | null; addOnCost?: number }>;
+  items?: Array<{
+    id: string;
+    unitCost: number | null;
+    addOnCost?: number;
+    unitPackaging?: number;
+  }>;
   packagingCost?: number;
   courierCost?: number;
   courierCostActual?: boolean;
@@ -126,6 +140,7 @@ export interface ProfitSummary {
   costs: {
     items: number;
     addOns: number;
+    productPackaging: number;
     packaging: number;
     courier: number;
     paymentFees: number;

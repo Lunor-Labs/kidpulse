@@ -350,8 +350,10 @@ export const productCostsSchema = z.object({
       z.object({
         type: z.enum(['PRODUCT', 'VARIANT', 'PACK']),
         id: z.string().trim().min(1).max(64),
-        /** Null clears the cost. */
-        costPrice: cost.nullable(),
+        /** Which cost: what the item costs, or its own packaging. */
+        field: z.enum(['costPrice', 'packagingCost']).default('costPrice'),
+        /** Null clears it. */
+        value: cost.nullable(),
       }),
     )
     .min(1)
@@ -366,6 +368,7 @@ export const orderCostsSchema = z.object({
         id: z.string().trim().min(1).max(64),
         unitCost: cost.nullable(),
         addOnCost: cost.optional(),
+        unitPackaging: cost.optional(),
       }),
     )
     .max(100)

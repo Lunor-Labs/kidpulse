@@ -4,15 +4,30 @@ import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { costApi } from '@/lib/costApi';
 import { cn } from '@/lib/utils';
-import type { CostTargetType, ProductCostChange, ProductCostRow } from '@/types/costs';
+import type {
+  CostTargetType,
+  ProductCostChange,
+  ProductCostField,
+  ProductCostRow,
+} from '@/types/costs';
 import { CostCard, amountText, costInput, money, parseAmount, primaryButton } from './ui';
 
-const key = (type: CostTargetType, id: string) => `${type}:${id}`;
+const key = (type: CostTargetType, id: string, field: ProductCostField) => `${type}:${id}:${field}`;
 
-/** Profit on one unit at this cost, e.g. "LKR 1,100 · 55%". */
-function MarginHint({ price, cost }: { price: number; cost: number | null }) {
-  if (cost === null || Number.isNaN(cost)) return <span className="text-brand-ink-soft">—</span>;
-  const profit = price - cost;
+/** Profit on one unit after its cost and packaging, e.g. "LKR 1,100 · 55%". */
+function MarginHint({
+  price,
+  cost,
+  packaging,
+}: {
+  price: number;
+  cost: number | null;
+  packaging: number;
+}) {
+  if (cost === null || Number.isNaN(cost) || Number.isNaN(packaging)) {
+    return <span className="text-brand-ink-soft">—</span>;
+  }
+  const profit = price - cost - packaging;
   const pct = price > 0 ? (profit / price) * 100 : 0;
   return (
     <span className={cn('tabular-nums', profit < 0 ? 'text-brand-berry-deep' : 'text-brand-ink')}>
@@ -50,37 +65,43 @@ export function ProductCosts({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token]);
 
-  /** Saved cost of every editable row, to spot what changed. */
+  /** Saved value of every editable cell, to spot what changed. */
   const saved = useMemo(() => {
     const map = new Map<string, number | null>();
     for (const p of rows ?? []) {
-      map.set(key('PRODUCT', p.productId), p.costPrice);
-      for (const o of p.options) map.set(key(o.type, o.id), o.costPrice);
+      map.set(key('PRODUCT', p.productId, 'costPrice'), p.costPrice);
+      map.set(key('PRODUCT', p.productId, 'packagingCost'), p.packagingCost);
+      for (const o of p.options) {
+        map.set(key(o.type, o.id, 'costPrice'), o.costPrice);
+        map.set(key(o.type, o.id, 'packagingCost'), o.packagingCost);
+      }
     }
     return map;
   }, [rows]);
 
-  const valueOf = (type: CostTargetType, id: string) => {
-    const k = key(type, id);
+  const textOf = (type: CostTargetType, id: string, field: ProductCostField) => {
+    const k = key(type, id, field);
     return k in edits ? edits[k] : amountText(saved.get(k) ?? null);
   };
-  const costOf = (type: CostTargetType, id: string) => parseAmount(valueOf(type, id));
+  const valueOf = (type: CostTargetType, id: string, field: ProductCostField) =>
+    parseAmount(textOf(type, id, field));
 
   const changes: ProductCostChange[] = [];
   let invalid = false;
   for (const [k, text] of Object.entries(edits)) {
-    const [type, id] = k.split(':') as [CostTargetType, string];
+    const [type, id, field] = k.split(':') as [CostTargetType, string, ProductCostField];
     const value = parseAmount(text);
     if (Number.isNaN(value)) {
       invalid = true;
       continue;
     }
-    if (value !== (saved.get(k) ?? null)) changes.push({ type, id, costPrice: value });
+    if (value !== (saved.get(k) ?? null)) changes.push({ type, id, field, value });
   }
 
   const missingCost = (p: ProductCostRow) =>
-    costOf('PRODUCT', p.productId) === null &&
-    (p.options.length === 0 || p.options.some((o) => o.isActive && costOf(o.type, o.id) === null));
+    valueOf('PRODUCT', p.productId, 'costPrice') === null &&
+    (p.options.length === 0 ||
+      p.options.some((o) => o.isActive && valueOf(o.type, o.id, 'costPrice') === null));
 
   const visible = (rows ?? []).filter(
     (p) =>
@@ -91,7 +112,7 @@ export function ProductCosts({
 
   const save = async () => {
     if (invalid) {
-      toast.error('Fix the costs marked in red first');
+      toast.error('Fix the amounts marked in red first');
       return;
     }
     if (changes.length === 0) return;
@@ -99,7 +120,7 @@ export function ProductCosts({
     try {
       const r = await costApi.updateProductCosts(changes, token);
       toast.success(
-        `Saved ${r.changed} cost${r.changed === 1 ? '' : 's'}. New orders use them from now on.`,
+        `Saved ${r.changed} change${r.changed === 1 ? '' : 's'}. New orders use them from now on.`,
       );
       setEdits({});
       await load();
@@ -110,11 +131,11 @@ export function ProductCosts({
     }
   };
 
-  const costCell = (type: CostTargetType, id: string, placeholder: string) => {
-    const text = valueOf(type, id);
+  const cell = (type: CostTargetType, id: string, field: ProductCostField, placeholder: string) => {
+    const k = key(type, id, field);
+    const text = textOf(type, id, field);
     const bad = Number.isNaN(parseAmount(text));
-    const changed =
-      key(type, id) in edits && parseAmount(text) !== (saved.get(key(type, id)) ?? null);
+    const changed = k in edits && parseAmount(text) !== (saved.get(k) ?? null);
     return (
       <div className="relative">
         <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[0.74rem] text-brand-ink-soft">
@@ -122,10 +143,10 @@ export function ProductCosts({
         </span>
         <input
           inputMode="decimal"
-          aria-label="Cost"
+          aria-label={field === 'costPrice' ? 'Cost' : 'Packaging'}
           value={text}
           placeholder={placeholder}
-          onChange={(e) => setEdits((s) => ({ ...s, [key(type, id)]: e.target.value }))}
+          onChange={(e) => setEdits((s) => ({ ...s, [k]: e.target.value }))}
           className={cn(
             costInput,
             'pl-11 text-right tabular-nums',
@@ -137,10 +158,12 @@ export function ProductCosts({
     );
   };
 
+  const shown = (v: number | null) => (v === null || Number.isNaN(v) ? '' : String(v));
+
   return (
     <CostCard
       title="Product costs"
-      subtitle="What one unit costs you to make or buy. Options and packs can have their own cost; leave one blank to use the product cost."
+      subtitle="What one unit costs you to make or buy, and its own packaging (box, bag, label). Options and packs can have their own; leave one blank to use the product’s."
     >
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <input
@@ -168,12 +191,13 @@ export function ProductCosts({
       {error && <p className="mb-3 text-[0.88rem] text-brand-berry">{error}</p>}
 
       <div className="overflow-x-auto rounded-[14px] border border-brand-line">
-        <table className="w-full min-w-[720px] border-collapse text-[0.86rem]">
+        <table className="w-full min-w-[860px] border-collapse text-[0.86rem]">
           <thead className="bg-brand-cream/50 text-left text-[0.7rem] uppercase tracking-wider text-brand-ink-soft">
             <tr>
               <th className="px-3 py-2.5 font-semibold">Product / option</th>
               <th className="px-3 py-2.5 text-right font-semibold">Selling price</th>
-              <th className="w-[170px] px-3 py-2.5 text-right font-semibold">Cost</th>
+              <th className="w-[150px] px-3 py-2.5 text-right font-semibold">Cost</th>
+              <th className="w-[150px] px-3 py-2.5 text-right font-semibold">Packaging</th>
               <th className="px-3 py-2.5 text-right font-semibold">Profit per unit</th>
               <th className="px-3 py-2.5" />
             </tr>
@@ -181,20 +205,21 @@ export function ProductCosts({
           <tbody>
             {!rows && !error && (
               <tr>
-                <td colSpan={5} className="px-3 py-8 text-center text-brand-ink-soft">
+                <td colSpan={6} className="px-3 py-8 text-center text-brand-ink-soft">
                   Loading products…
                 </td>
               </tr>
             )}
             {rows && visible.length === 0 && (
               <tr>
-                <td colSpan={5} className="px-3 py-8 text-center text-brand-ink-soft">
+                <td colSpan={6} className="px-3 py-8 text-center text-brand-ink-soft">
                   {missingOnly ? 'Every product has a cost.' : 'No products match.'}
                 </td>
               </tr>
             )}
             {visible.map((p) => {
-              const productCost = costOf('PRODUCT', p.productId);
+              const productCost = valueOf('PRODUCT', p.productId, 'costPrice');
+              const productPackaging = valueOf('PRODUCT', p.productId, 'packagingCost');
               return [
                 <tr key={p.productId} className="border-t border-brand-line bg-white">
                   <td className="px-3 py-2.5">
@@ -211,9 +236,18 @@ export function ProductCosts({
                   <td className="px-3 py-2.5 text-right tabular-nums text-brand-ink">
                     {money(p.price)}
                   </td>
-                  <td className="px-3 py-2.5">{costCell('PRODUCT', p.productId, 'Not set')}</td>
+                  <td className="px-3 py-2.5">
+                    {cell('PRODUCT', p.productId, 'costPrice', 'Not set')}
+                  </td>
+                  <td className="px-3 py-2.5">
+                    {cell('PRODUCT', p.productId, 'packagingCost', '0')}
+                  </td>
                   <td className="px-3 py-2.5 text-right">
-                    <MarginHint price={p.price} cost={productCost} />
+                    <MarginHint
+                      price={p.price}
+                      cost={productCost}
+                      packaging={productPackaging ?? 0}
+                    />
                   </td>
                   <td className="px-3 py-2.5 text-right">
                     <button
@@ -226,7 +260,8 @@ export function ProductCosts({
                   </td>
                 </tr>,
                 ...p.options.map((o) => {
-                  const own = costOf(o.type, o.id);
+                  const cost = valueOf(o.type, o.id, 'costPrice') ?? productCost;
+                  const packaging = valueOf(o.type, o.id, 'packagingCost') ?? productPackaging ?? 0;
                   return (
                     <tr key={o.id} className="border-t border-brand-line/60 bg-brand-paper/60">
                       <td className="py-2 pl-8 pr-3">
@@ -240,16 +275,13 @@ export function ProductCosts({
                         {money(o.price)}
                       </td>
                       <td className="px-3 py-2">
-                        {costCell(
-                          o.type,
-                          o.id,
-                          productCost === null || Number.isNaN(productCost)
-                            ? 'Not set'
-                            : `${productCost}`,
-                        )}
+                        {cell(o.type, o.id, 'costPrice', shown(productCost) || 'Not set')}
+                      </td>
+                      <td className="px-3 py-2">
+                        {cell(o.type, o.id, 'packagingCost', shown(productPackaging) || '0')}
                       </td>
                       <td className="px-3 py-2 text-right">
-                        <MarginHint price={o.price} cost={own ?? productCost} />
+                        <MarginHint price={o.price} cost={cost} packaging={packaging} />
                       </td>
                       <td />
                     </tr>
@@ -269,9 +301,9 @@ export function ProductCosts({
       >
         <span className="text-[0.84rem] text-brand-ink-soft">
           {invalid
-            ? 'A cost is not a valid amount.'
+            ? 'An amount is not a valid number.'
             : changes.length === 0
-              ? 'No changes. Type a cost to change it; clear it to remove.'
+              ? 'No changes. Type an amount to change it; clear it to remove.'
               : `${changes.length} change${changes.length === 1 ? '' : 's'}, kept in the history.`}
         </span>
         <div className="flex gap-2">

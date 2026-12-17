@@ -6,6 +6,7 @@ import {
   orderProfit,
   paymentFeeFor,
   resolveUnitCost,
+  resolveUnitPackaging,
 } from '../costs';
 import { colomboDate } from '../../services/ProfitService';
 import { expenseSchema, orderCostsSchema, productCostsSchema } from '../../types/adminSchemas';
@@ -75,7 +76,7 @@ describe('profit', () => {
     packagingCost: 60,
     courierCost: 400,
     paymentFee: 124.5,
-    items: [{ productId: 'sea', lineTotal: 4000, quantity: 2, unitCost: 900, addOnCost: 0 }],
+    items: [{ productId: 'sea', lineTotal: 4000, quantity: 2, unitCost: 900, addOnCost: 0, unitPackaging: 0 }],
   };
 
   it('takes every cost off what the customer paid', () => {
@@ -83,6 +84,7 @@ describe('profit', () => {
       revenue: 4150,
       itemCost: 1800,
       addOnCost: 0,
+      itemPackaging: 0,
       packagingCost: 60,
       courierCost: 400,
       paymentFee: 124.5,
@@ -98,8 +100,8 @@ describe('profit', () => {
       subtotal: 4000,
       discountAmount: 400,
       items: [
-        { productId: 'a', lineTotal: 3000, quantity: 1, unitCost: 1000, addOnCost: 0 },
-        { productId: 'b', lineTotal: 1000, quantity: 1, unitCost: 500, addOnCost: 50 },
+        { productId: 'a', lineTotal: 3000, quantity: 1, unitCost: 1000, addOnCost: 0, unitPackaging: 0 },
+        { productId: 'b', lineTotal: 1000, quantity: 1, unitCost: 500, addOnCost: 50, unitPackaging: 0 },
       ],
     });
     expect(lines).toEqual([
@@ -111,10 +113,35 @@ describe('profit', () => {
   it('flags a line without a cost instead of guessing', () => {
     const missing = {
       ...order,
-      items: [{ productId: 'sea', lineTotal: 4000, quantity: 2, unitCost: null, addOnCost: 0 }],
+      items: [{ productId: 'sea', lineTotal: 4000, quantity: 2, unitCost: null, addOnCost: 0, unitPackaging: 0 }],
     };
     expect(orderProfit(missing).missingCost).toBe(true);
     expect(lineProfits(missing)[0]).toEqual({ productId: 'sea', revenue: 3800, cost: null, profit: null });
+  });
+});
+
+describe('product packaging', () => {
+  it('uses the most specific packaging, none set is 0', () => {
+    expect(resolveUnitPackaging({ pack: 40, variant: 30, product: 20 })).toBe(40);
+    expect(resolveUnitPackaging({ variant: null, product: 20 })).toBe(20);
+    expect(resolveUnitPackaging({})).toBe(0);
+  });
+
+  it('counts packaging per unit in line and order profit', () => {
+    const order = {
+      subtotal: 4000,
+      discountAmount: 0,
+      total: 4000,
+      packagingCost: 60,
+      courierCost: 0,
+      paymentFee: 0,
+      items: [{ productId: 'sea', lineTotal: 4000, quantity: 2, unitCost: 900, addOnCost: 0, unitPackaging: 75 }],
+    };
+    expect(lineProfits(order)[0]).toEqual({ productId: 'sea', revenue: 4000, cost: 1950, profit: 2050 });
+    const p = orderProfit(order);
+    expect(p.itemPackaging).toBe(150);
+    expect(p.totalCost).toBe(1800 + 150 + 60);
+    expect(p.profit).toBe(4000 - 2010);
   });
 });
 
@@ -127,8 +154,8 @@ describe('colomboDate', () => {
 
 describe('cost schemas', () => {
   it('accepts clearing a cost but not a negative one', () => {
-    expect(productCostsSchema.safeParse({ changes: [{ type: 'PRODUCT', id: 'p1', costPrice: null }] }).success).toBe(true);
-    expect(productCostsSchema.safeParse({ changes: [{ type: 'PRODUCT', id: 'p1', costPrice: -1 }] }).success).toBe(false);
+    expect(productCostsSchema.safeParse({ changes: [{ type: 'PRODUCT', id: 'p1', value: null }] }).success).toBe(true);
+    expect(productCostsSchema.safeParse({ changes: [{ type: 'PRODUCT', id: 'p1', field: 'packagingCost', value: -1 }] }).success).toBe(false);
     expect(orderCostsSchema.safeParse({ courierCost: -5 }).success).toBe(false);
   });
 

@@ -2,7 +2,12 @@ import { randomUUID } from 'node:crypto';
 import { env } from '../config/env';
 import { AppError } from '../lib/AppError';
 import { logger } from '../lib/logger';
-import { lineAddOnCost, orderCostSnapshot, resolveUnitCost } from '../lib/costs';
+import {
+  lineAddOnCost,
+  orderCostSnapshot,
+  resolveUnitCost,
+  resolveUnitPackaging,
+} from '../lib/costs';
 import { assertGiftCardRules, giftCardSummary, parseStoredGiftCard } from '../lib/giftCard';
 import { formatOrderNumber, generateOrderAccessKey } from '../lib/orderAccess';
 import { prisma } from '../lib/prisma';
@@ -152,6 +157,7 @@ export class OrderService {
                 stageStockTaken: item.stageStockTaken ?? undefined,
                 giftCard: item.giftCard ?? undefined,
                 unitCost: item.unitCost,
+                unitPackaging: item.unitPackaging,
                 addOnCost: lineAddOnCost(Boolean(item.giftCard), item.quantity, costSettings),
               })),
             },
@@ -266,6 +272,7 @@ export class OrderService {
             label: true,
             priceOverride: true,
             costPrice: true,
+            packagingCost: true,
             stage: { select: { productId: true, stageOrder: true } },
           },
         })
@@ -373,6 +380,11 @@ export class OrderService {
           pack: stage1Option?.costPrice == null ? null : Number(stage1Option.costPrice),
           variant: variant?.costPrice == null ? null : Number(variant.costPrice),
           product: product.costPrice == null ? null : Number(product.costPrice),
+        }),
+        unitPackaging: resolveUnitPackaging({
+          pack: stage1Option?.packagingCost == null ? null : Number(stage1Option.packagingCost),
+          variant: variant?.packagingCost == null ? null : Number(variant.packagingCost),
+          product: product.packagingCost == null ? null : Number(product.packagingCost),
         }),
         quantity: input.quantity,
         lineTotal,

@@ -41,6 +41,8 @@ model Product {
   shippingCost      Decimal?        @db.Decimal(10, 2)
   /// What one unit costs the shop to make or buy; null until entered. Super admin only.
   costPrice       Decimal?        @db.Decimal(10, 2)
+  /// Packaging for one unit (its own box, bag, label); null means none.
+  packagingCost   Decimal?        @db.Decimal(10, 2)
   tags            String[]        @default([])
   ageRangeMin     Int?
   ageRangeMax     Int?
@@ -82,6 +84,8 @@ model ProductVariant {
   compareAtPrice Decimal?    @db.Decimal(10, 2)
   /// Cost of one unit of this option; null means the product cost applies.
   costPrice      Decimal?    @db.Decimal(10, 2)
+  /// Packaging for one unit of this option; null means the product's applies.
+  packagingCost  Decimal?    @db.Decimal(10, 2)
   stockQuantity  Int         @default(0)
   imageUrl       String?
   sortOrder      Int         @default(0)
@@ -362,6 +366,8 @@ model OrderItem {
   unitCost  Decimal?        @db.Decimal(10, 2)
   /// Extra cost for the whole line, e.g. printed thank-you cards.
   addOnCost Decimal         @default(0) @db.Decimal(10, 2)
+  /// Packaging for one unit when the order was placed.
+  unitPackaging Decimal     @default(0) @db.Decimal(10, 2)
   createdAt DateTime        @default(now())
 
   @@index([orderId])
@@ -519,6 +525,8 @@ model VariantStageOption {
   priceOverride Decimal?     @db.Decimal(10, 2)
   /// Cost of one pack (stage-1 options only); null means the product cost applies.
   costPrice     Decimal?     @db.Decimal(10, 2)
+  /// Packaging for one pack; null means the product's applies.
+  packagingCost Decimal?     @db.Decimal(10, 2)
   stockQuantity Int          @default(0)
   imageUrl      String?
   sortOrder     Int          @default(0)

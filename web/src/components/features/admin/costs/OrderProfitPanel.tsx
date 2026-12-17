@@ -20,6 +20,8 @@ import {
 
 interface Draft {
   items: Record<string, string>;
+  /** Packaging per unit, per line. */
+  packs: Record<string, string>;
   packaging: string;
   courier: string;
   courierActual: boolean;
@@ -80,6 +82,7 @@ export function OrderProfitPanel({
   const startEdit = () =>
     setDraft({
       items: Object.fromEntries(data.lines.map((l) => [l.id, amountText(l.unitCost)])),
+      packs: Object.fromEntries(data.lines.map((l) => [l.id, String(l.unitPackaging)])),
       packaging: String(data.packagingCost),
       courier: String(data.courierCost),
       courierActual: data.courierCostActual,
@@ -92,12 +95,20 @@ export function OrderProfitPanel({
     const num = (t: string) => parseAmount(t);
     const fields = [num(draft.packaging), num(draft.courier), num(draft.fee)];
     const itemValues = data.lines.map((l) => num(draft.items[l.id]));
-    if ([...fields, ...itemValues].some((v) => Number.isNaN(v)) || fields.some((v) => v === null)) {
+    const packValues = data.lines.map((l) => num(draft.packs[l.id]) ?? 0);
+    if (
+      [...fields, ...itemValues, ...packValues].some((v) => Number.isNaN(v)) ||
+      fields.some((v) => v === null)
+    ) {
       toast.error('Check the amounts: each must be a number, and fees cannot be blank');
       return;
     }
     const body: OrderCostsUpdate = {
-      items: data.lines.map((l, i) => ({ id: l.id, unitCost: itemValues[i] })),
+      items: data.lines.map((l, i) => ({
+        id: l.id,
+        unitCost: itemValues[i],
+        unitPackaging: packValues[i],
+      })),
       packagingCost: fields[0]!,
       courierCost: fields[1]!,
       courierCostActual: draft.courierActual,
@@ -195,6 +206,7 @@ export function OrderProfitPanel({
                 <th className="pb-2 font-semibold">Item</th>
                 <th className="pb-2 text-right font-semibold">Paid</th>
                 <th className="pb-2 text-right font-semibold">Cost each</th>
+                <th className="pb-2 text-right font-semibold">Packaging each</th>
                 <th className="pb-2 text-right font-semibold">Profit</th>
               </tr>
             </thead>
@@ -229,6 +241,20 @@ export function OrderProfitPanel({
                       <span className="tabular-nums text-brand-ink">{money(l.unitCost)}</span>
                     )}
                   </td>
+                  <td className="py-2 pl-2 text-right">
+                    {draft ? (
+                      <div className="flex justify-end">
+                        {amountBox(
+                          draft.packs[l.id],
+                          (v) => setDraft({ ...draft, packs: { ...draft.packs, [l.id]: v } }),
+                          `Packaging of ${l.name}`,
+                          '0',
+                        )}
+                      </div>
+                    ) : (
+                      <span className="tabular-nums text-brand-ink">{money(l.unitPackaging)}</span>
+                    )}
+                  </td>
                   <td className="py-2 text-right tabular-nums font-semibold text-brand-ink">
                     {l.profit === null ? '—' : signed(l.profit)}
                   </td>
@@ -249,13 +275,17 @@ export function OrderProfitPanel({
               <dd className="tabular-nums text-brand-ink">{signed(-(p.itemCost + p.addOnCost))}</dd>
             </div>
             <div className="flex items-center justify-between gap-3 py-2">
-              <dt className="text-brand-ink-soft">Packaging</dt>
+              <dt className="text-brand-ink-soft">Product packaging</dt>
+              <dd className="tabular-nums text-brand-ink">{signed(-p.itemPackaging)}</dd>
+            </div>
+            <div className="flex items-center justify-between gap-3 py-2">
+              <dt className="text-brand-ink-soft">Parcel packaging</dt>
               <dd>
                 {draft ? (
                   amountBox(
                     draft.packaging,
                     (v) => setDraft({ ...draft, packaging: v }),
-                    'Packaging',
+                    'Parcel packaging',
                   )
                 ) : (
                   <span className="tabular-nums text-brand-ink">{signed(-data.packagingCost)}</span>

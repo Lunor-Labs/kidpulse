@@ -366,6 +366,7 @@ export class AdminInsightsService {
           giftCard: true,
           unitCost: true,
           addOnCost: true,
+          unitPackaging: true,
           order: { select: { subtotal: true, discountAmount: true } },
         },
       }),
@@ -407,6 +408,7 @@ export class AdminInsightsService {
             quantity: line.quantity,
             unitCost: line.unitCost === null ? null : Number(line.unitCost),
             addOnCost: Number(line.addOnCost),
+            unitPackaging: Number(line.unitPackaging),
           },
         ],
       });

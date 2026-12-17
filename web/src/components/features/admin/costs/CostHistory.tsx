@@ -17,9 +17,10 @@ const GROUPS = [
 
 const FIELD_LABEL: Record<string, string> = {
   costPrice: 'Cost',
+  packagingCost: 'Packaging',
+  unitPackaging: 'Packaging',
   unitCost: 'Item cost',
   addOnCost: 'Extras cost',
-  packagingCost: 'Packaging',
   courierCost: 'Courier charge',
   courierCostActual: 'Courier charge',
   paymentFee: 'Payment fee',
