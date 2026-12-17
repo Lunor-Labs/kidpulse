@@ -8,6 +8,7 @@ import { AdminActionLogController } from '../controllers/AdminActionLogControlle
 import { AdminAnalyticsController } from '../controllers/AdminAnalyticsController';
 import { MomentsGalleryController } from '../controllers/MomentsGalleryController';
 import { AdminCategoryController } from '../controllers/AdminCategoryController';
+import { AdminCostController } from '../controllers/AdminCostController';
 import { AdminCouponController } from '../controllers/AdminCouponController';
 import { AdminCustomerController } from '../controllers/AdminCustomerController';
 import { AdminDiscountController } from '../controllers/AdminDiscountController';
@@ -24,7 +25,12 @@ import {
   bankPaymentActionSchema,
   bannerUpsertSchema,
   categoryUpsertSchema,
+  costSettingsSchema,
   couponUpsertSchema,
+  courierChargesSchema,
+  expenseSchema,
+  orderCostsSchema,
+  productCostsSchema,
   imageUploadSchema,
   momentsGalleryItemSchema,
   orderShippingUpdateSchema,
@@ -50,6 +56,7 @@ const moments = new MomentsGalleryController();
 const settings = new AdminSettingsController();
 const orders = new AdminOrderController();
 const dashboard = new AdminDashboardController();
+const costs = new AdminCostController();
 const coupons = new AdminCouponController();
 const discounts = new AdminDiscountController();
 const customers = new AdminCustomerController();
@@ -108,6 +115,25 @@ adminRouter.get('/orders', orders.list);
 adminRouter.post('/orders', validateBody(manualOrderSchema), orders.create);
 adminRouter.get('/orders/customer-lookup', orders.customerLookup);
 adminRouter.get('/orders/:orderNumber', orders.get);
+
+// Costs, profit and expenses: super admin only.
+adminRouter.get('/costs/settings', requireSuperAdmin, costs.settings);
+adminRouter.put('/costs/settings', requireSuperAdmin, validateBody(costSettingsSchema), costs.updateSettings);
+adminRouter.get('/costs/products', requireSuperAdmin, costs.productCosts);
+adminRouter.put('/costs/products', requireSuperAdmin, validateBody(productCostsSchema), costs.updateProductCosts);
+adminRouter.get('/costs/history', requireSuperAdmin, costs.history);
+adminRouter.get('/costs/courier', requireSuperAdmin, costs.courierCharges);
+adminRouter.put('/costs/courier', requireSuperAdmin, validateBody(courierChargesSchema), costs.saveCourierCharges);
+adminRouter.get('/costs/missing', requireSuperAdmin, costs.missing);
+adminRouter.post('/costs/fill-missing', requireSuperAdmin, costs.fillMissing);
+adminRouter.get('/costs/orders/:orderNumber', requireSuperAdmin, costs.orderCosts);
+adminRouter.put('/costs/orders/:orderNumber', requireSuperAdmin, validateBody(orderCostsSchema), costs.updateOrderCosts);
+adminRouter.get('/profit', requireSuperAdmin, costs.profitSummary);
+adminRouter.get('/expenses', requireSuperAdmin, costs.listExpenses);
+adminRouter.get('/expenses.csv', requireSuperAdmin, costs.expensesCsv);
+adminRouter.post('/expenses', requireSuperAdmin, validateBody(expenseSchema), costs.createExpense);
+adminRouter.put('/expenses/:id', requireSuperAdmin, validateBody(expenseSchema), costs.updateExpense);
+adminRouter.delete('/expenses/:id', requireSuperAdmin, costs.removeExpense);
 adminRouter.get('/orders/:orderNumber/tracking', orders.tracking);
 adminRouter.get('/orders/:orderNumber/invoice.pdf', orders.invoice);
 adminRouter.get('/orders/:orderNumber/packing-slip.pdf', orders.packingSlip);

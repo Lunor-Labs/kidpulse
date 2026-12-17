@@ -18,6 +18,8 @@ interface ProductBreakdownProps {
   range: InsightsRangeKey;
   token: string | null;
   hydrated: boolean;
+  /** Profit column, for the super admin. */
+  showProfit?: boolean;
 }
 
 const COLUMNS: Array<{ key: ProductBreakdownSort; label: string; align?: 'right' }> = [
@@ -51,7 +53,8 @@ function StockCell({ stock, alert, active }: { stock: number; alert: number; act
   );
 }
 
-export function ProductBreakdown({ range, token, hydrated }: ProductBreakdownProps) {
+export function ProductBreakdown({ range, token, hydrated, showProfit }: ProductBreakdownProps) {
+  const colCount = showProfit ? 7 : 6;
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [sort, setSort] = useState<ProductBreakdownSort>('revenue');
@@ -221,6 +224,7 @@ export function ProductBreakdown({ range, token, hydrated }: ProductBreakdownPro
           <thead className="bg-brand-cream/50 text-left text-[0.7rem]">
             <tr>
               {COLUMNS.map(header)}
+              {showProfit && header({ key: 'profit', label: 'Profit', align: 'right' })}
               <th
                 scope="col"
                 className="px-3 py-2.5 text-left font-semibold uppercase tracking-wider text-brand-ink-soft"
@@ -271,6 +275,36 @@ export function ProductBreakdown({ range, token, hydrated }: ProductBreakdownPro
                 <td className="px-3 py-2.5 text-right tabular-nums font-semibold text-brand-ink">
                   {lkr(r.revenue)}
                 </td>
+                {showProfit && (
+                  <td className="px-3 py-2.5 text-right">
+                    {r.costMissing ? (
+                      <Link
+                        href="/admin/costs"
+                        className="rounded-full bg-brand-berry/10 px-2 py-[1px] text-[0.7rem] font-bold text-brand-berry-deep hover:underline"
+                      >
+                        Cost missing
+                      </Link>
+                    ) : r.profit == null ? (
+                      <span className="text-brand-ink-soft">—</span>
+                    ) : (
+                      <>
+                        <span
+                          className={cn(
+                            'block tabular-nums font-semibold',
+                            r.profit < 0 ? 'text-brand-berry-deep' : 'text-brand-ink',
+                          )}
+                        >
+                          {r.profit < 0 ? `− ${lkr(-r.profit)}` : lkr(r.profit)}
+                        </span>
+                        {r.margin != null && (
+                          <span className="block text-[0.72rem] tabular-nums text-brand-ink-soft">
+                            {(r.margin * 100).toFixed(0)}% margin
+                          </span>
+                        )}
+                      </>
+                    )}
+                  </td>
+                )}
                 <td className="px-3 py-2.5">
                   <div className="flex items-center gap-2">
                     <div className="h-1.5 w-20 overflow-hidden rounded-r-[4px] bg-brand-line/70">
@@ -291,14 +325,14 @@ export function ProductBreakdown({ range, token, hydrated }: ProductBreakdownPro
             ))}
             {data && data.items.length === 0 && (
               <tr>
-                <td colSpan={6} className="px-3 py-8 text-center text-brand-ink-soft">
+                <td colSpan={colCount} className="px-3 py-8 text-center text-brand-ink-soft">
                   No products match.
                 </td>
               </tr>
             )}
             {!data && !error && (
               <tr>
-                <td colSpan={6} className="px-3 py-8 text-center text-brand-ink-soft">
+                <td colSpan={colCount} className="px-3 py-8 text-center text-brand-ink-soft">
                   Loading products…
                 </td>
               </tr>
@@ -317,6 +351,7 @@ export function ProductBreakdown({ range, token, hydrated }: ProductBreakdownPro
                 <td className="px-3 py-2.5 text-right tabular-nums font-bold text-brand-ink">
                   {lkr(data.totals.revenue)}
                 </td>
+                {showProfit && <td />}
                 <td colSpan={2} />
               </tr>
             </tfoot>

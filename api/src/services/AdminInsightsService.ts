@@ -1,3 +1,4 @@
+import { lineProfits } from '../lib/costs';
 import { prisma } from '../lib/prisma';
 import { AppError } from '../lib/AppError';
 import { logger } from '../lib/logger';
@@ -129,7 +130,7 @@ export interface InsightsDto {
   generatedAt: string;
 }
 
-export const PRODUCT_SORTS = ['revenue', 'units', 'orders', 'stock', 'name'] as const;
+export const PRODUCT_SORTS = ['revenue', 'units', 'orders', 'stock', 'name', 'profit'] as const;
 export type ProductSort = (typeof PRODUCT_SORTS)[number];
 
 export interface ProductBreakdownQuery {
@@ -160,6 +161,13 @@ export interface ProductBreakdownRow {
   cardOrders: number;
   /** Share of the range's product revenue, 0-1. */
   share: number;
+  /** Super admin only (removed for staff): revenue after order discounts, cost and profit. */
+  netRevenue?: number;
+  cost?: number;
+  profit?: number | null;
+  margin?: number | null;
+  /** Some lines sold had no cost, so profit is unknown. */
+  costMissing?: boolean;
 }
 
 export interface ProductBreakdownDto {
@@ -350,13 +358,30 @@ export class AdminInsightsService {
       }),
       prisma.orderItem.findMany({
         where: { order: sale },
-        select: { productId: true, orderId: true, quantity: true, lineTotal: true, giftCard: true },
+        select: {
+          productId: true,
+          orderId: true,
+          quantity: true,
+          lineTotal: true,
+          giftCard: true,
+          unitCost: true,
+          addOnCost: true,
+          order: { select: { subtotal: true, discountAmount: true } },
+        },
       }),
     ]);
 
     const sales = new Map<
       string,
-      { units: number; revenue: number; orders: Set<string>; cards: number }
+      {
+        units: number;
+        revenue: number;
+        orders: Set<string>;
+        cards: number;
+        netRevenue: number;
+        cost: number;
+        costMissing: boolean;
+      }
     >();
     for (const line of lines) {
       const s = sales.get(line.productId) ?? {
@@ -364,7 +389,30 @@ export class AdminInsightsService {
         revenue: 0,
         orders: new Set<string>(),
         cards: 0,
+        netRevenue: 0,
+        cost: 0,
+        costMissing: false,
       };
+      const [lp] = lineProfits({
+        subtotal: Number(line.order.subtotal),
+        discountAmount: Number(line.order.discountAmount),
+        total: 0,
+        packagingCost: 0,
+        courierCost: 0,
+        paymentFee: 0,
+        items: [
+          {
+            productId: line.productId,
+            lineTotal: Number(line.lineTotal),
+            quantity: line.quantity,
+            unitCost: line.unitCost === null ? null : Number(line.unitCost),
+            addOnCost: Number(line.addOnCost),
+          },
+        ],
+      });
+      s.netRevenue += lp.revenue;
+      if (lp.cost === null) s.costMissing = true;
+      else s.cost += lp.cost;
       s.units += line.quantity;
       s.revenue += Number(line.lineTotal);
       s.orders.add(line.orderId);
@@ -391,6 +439,7 @@ export class AdminInsightsService {
         orders: s?.orders.size ?? 0,
         cardOrders: s?.cards ?? 0,
         share: totalRevenue ? revenue / totalRevenue : 0,
+        ...productProfit(s),
       };
     });
     return { range, rows };
@@ -434,8 +483,36 @@ export function filterAndSortProducts(
     .filter((r) => !q || r.name.toLowerCase().includes(q))
     .filter((r) => !query.categoryId || r.categoryId === query.categoryId)
     .sort((a, b) => {
-      const diff = sort === 'name' ? a.name.localeCompare(b.name) : a[sort] - b[sort];
+      const diff =
+        sort === 'name'
+          ? a.name.localeCompare(b.name)
+          : sort === 'profit'
+            ? (a.profit ?? -Infinity) - (b.profit ?? -Infinity) || 0
+            : a[sort] - b[sort];
       // Ties fall back to name, so pages never shuffle between requests.
       return sign * diff || a.name.localeCompare(b.name);
     });
+}
+
+/** Profit for one product's sales; unknown when any line sold had no cost. */
+function productProfit(
+  s: { netRevenue: number; cost: number; costMissing: boolean } | undefined,
+): Pick<ProductBreakdownRow, 'netRevenue' | 'cost' | 'profit' | 'margin' | 'costMissing'> {
+  if (!s) return { netRevenue: 0, cost: 0, profit: null, margin: null, costMissing: false };
+  const netRevenue = round2(s.netRevenue);
+  const cost = round2(s.cost);
+  const profit = s.costMissing ? null : round2(netRevenue - cost);
+  return {
+    netRevenue,
+    cost,
+    profit,
+    margin: profit === null || netRevenue === 0 ? null : profit / netRevenue,
+    costMissing: s.costMissing,
+  };
+}
+
+/** Staff never see costs or profit. */
+export function withoutProfit(row: ProductBreakdownRow): ProductBreakdownRow {
+  const { netRevenue: _n, cost: _c, profit: _p, margin: _m, costMissing: _x, ...rest } = row;
+  return rest;
 }

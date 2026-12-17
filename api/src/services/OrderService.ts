@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { env } from '../config/env';
 import { AppError } from '../lib/AppError';
 import { logger } from '../lib/logger';
+import { lineAddOnCost, orderCostSnapshot, resolveUnitCost } from '../lib/costs';
 import { assertGiftCardRules, giftCardSummary, parseStoredGiftCard } from '../lib/giftCard';
 import { formatOrderNumber, generateOrderAccessKey } from '../lib/orderAccess';
 import { prisma } from '../lib/prisma';
@@ -11,6 +12,7 @@ import type { CheckoutResultDto, OrderDto } from '../types/dto';
 import { PromotionsService } from './PromotionsService';
 import { EmailService } from './EmailService';
 import { type MetaBrowserContext, metaConversions } from './MetaConversionsService';
+import { loadCostSettings } from './CostService';
 import { takeOrderStock } from './OrderStockService';
 import { ProfileService } from './ProfileService';
 
@@ -97,6 +99,7 @@ export class OrderService {
     await this.profileService.ensureProfile(effectiveUser);
 
     const accessKey = generateOrderAccessKey();
+    const costSettings = await loadCostSettings();
     try {
       const created = await prisma.$transaction(async (tx) => {
         // The number comes from the orderSeq counter, which is only known once
@@ -129,6 +132,11 @@ export class OrderService {
             shipCountry: shipping.country ?? 'Sri Lanka',
             notes: input.notes ?? null,
             metaContext: { ...metaContext },
+            // Today's costs, kept with the order so later changes never alter its profit.
+            ...orderCostSnapshot(
+              { paymentMethod: input.paymentMethod, total, isPickup: false },
+              costSettings
+            ),
             items: {
               create: priced.items.map((item) => ({
                 productId: item.productId,
@@ -143,6 +151,8 @@ export class OrderService {
                 // Exactly what is taken from character stock below; a cancellation returns it.
                 stageStockTaken: item.stageStockTaken ?? undefined,
                 giftCard: item.giftCard ?? undefined,
+                unitCost: item.unitCost,
+                addOnCost: lineAddOnCost(Boolean(item.giftCard), item.quantity, costSettings),
               })),
             },
           },
@@ -255,6 +265,7 @@ export class OrderService {
             stockQuantity: true,
             label: true,
             priceOverride: true,
+            costPrice: true,
             stage: { select: { productId: true, stageOrder: true } },
           },
         })
@@ -357,6 +368,12 @@ export class OrderService {
         sku: variant?.sku ?? product.sku,
         imageUrl: variant?.imageUrl ?? product.images[0]?.url ?? null,
         price,
+        /** What one unit costs the shop: pack, then option, then product; null if unknown. */
+        unitCost: resolveUnitCost({
+          pack: stage1Option?.costPrice == null ? null : Number(stage1Option.costPrice),
+          variant: variant?.costPrice == null ? null : Number(variant.costPrice),
+          product: product.costPrice == null ? null : Number(product.costPrice),
+        }),
         quantity: input.quantity,
         lineTotal,
         stockBefore: availableStock,

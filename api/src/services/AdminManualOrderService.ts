@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { AppError } from '../lib/AppError';
+import { lineAddOnCost, orderCostSnapshot } from '../lib/costs';
 import { GIFT_CARD_MIN_GIFTS } from '../lib/giftCard';
 import { logger } from '../lib/logger';
 import { isNoEmailAddress, noEmailAddress } from '../lib/noEmail';
@@ -7,6 +8,7 @@ import { formatOrderNumber, generateOrderAccessKey } from '../lib/orderAccess';
 import { prisma } from '../lib/prisma';
 import type { ManualOrderInput } from '../types/adminSchemas';
 import type { AuthUser } from '../types/express';
+import { loadCostSettings } from './CostService';
 import { OrderService } from './OrderService';
 import { takeOrderStock } from './OrderStockService';
 
@@ -92,9 +94,15 @@ export class AdminManualOrderService {
 
     // Same prices, stock checks and pack rules as the website.
     const priced = await this.orderService.priceItems(input.items, { includeHidden: true });
+    // Only the super admin sees and sets costs; anyone else gets the catalogue cost.
+    const canSetCost = staff.role === 'super_admin';
     const lines = priced.items.map((item, i) => {
-      const { unitPrice, details } = input.items[i];
-      const named = details ? { ...item, name: `${item.name} — ${details}` } : item;
+      const { unitPrice, details, unitCost } = input.items[i];
+      const costed =
+        canSetCost && unitCost !== null && unitCost !== undefined
+          ? { ...item, unitCost: round2(unitCost) }
+          : item;
+      const named = details ? { ...costed, name: `${item.name} — ${details}` } : costed;
       if (unitPrice === null || unitPrice === undefined) return named;
       return { ...named, price: unitPrice, lineTotal: round2(unitPrice * item.quantity) };
     });
@@ -130,6 +138,7 @@ export class AdminManualOrderService {
             postalCode: input.address.postalCode || null,
           };
     const channelLabel = CHANNEL_LABEL[input.channel] ?? input.channel;
+    const costSettings = await loadCostSettings();
 
     const order = await prisma.$transaction(async (tx) => {
       const draft = await tx.order.create({
@@ -155,6 +164,10 @@ export class AdminManualOrderService {
           shipPostalCode: address.postalCode,
           notes: input.notes || null,
           createdAt: placedAt,
+          ...orderCostSnapshot(
+            { paymentMethod: input.paymentMethod, total, isPickup: input.fulfilment === 'PICKUP' },
+            costSettings,
+          ),
           items: {
             create: lines.map((item) => ({
               productId: item.productId,
@@ -167,6 +180,8 @@ export class AdminManualOrderService {
               stageOptionIds: item.stageSelections?.map((s) => s.optionId) ?? [],
               stageStockTaken: item.stageStockTaken ?? undefined,
               giftCard: item.giftCard ?? undefined,
+              unitCost: item.unitCost,
+              addOnCost: lineAddOnCost(Boolean(item.giftCard), item.quantity, costSettings),
             })),
           },
           statusEvents: {

@@ -7,6 +7,7 @@ import {
   PRODUCT_SORTS,
   RANGE_KEYS,
   filterAndSortProducts,
+  withoutProfit,
 } from '../services/AdminInsightsService';
 
 const rangeSchema = z.enum(RANGE_KEYS).catch('30d');
@@ -58,8 +59,10 @@ export class AdminDashboardController {
   products = async (req: Request, res: Response, next: NextFunction) => {
     try {
       const query = productQuerySchema.parse(req.query);
+      const superAdmin = req.user?.role === 'super_admin';
+      if (!superAdmin && query.sort === 'profit') query.sort = 'revenue';
       const data = await this.insightsService.productBreakdown(query);
-      res.json({ data });
+      res.json({ data: superAdmin ? data : { ...data, items: data.items.map(withoutProfit) } });
     } catch (error) {
       next(error);
     }
@@ -69,6 +72,8 @@ export class AdminDashboardController {
   productsCsv = async (req: Request, res: Response, next: NextFunction) => {
     try {
       const query = productQuerySchema.parse(req.query);
+      const superAdmin = req.user?.role === 'super_admin';
+      if (!superAdmin && query.sort === 'profit') query.sort = 'revenue';
       const { range, rows } = await this.insightsService.productRows(query.range);
       const sorted = filterAndSortProducts(rows, query);
       const header = [
@@ -81,6 +86,7 @@ export class AdminDashboardController {
         'Share of revenue (%)',
         'Stock',
         'Active',
+        ...(superAdmin ? ['Revenue after discounts (LKR)', 'Cost (LKR)', 'Profit (LKR)', 'Margin (%)'] : []),
       ];
       const lines = [header.map(csvCell).join(',')];
       for (const r of sorted) {
@@ -95,6 +101,14 @@ export class AdminDashboardController {
             (r.share * 100).toFixed(1),
             r.stock,
             r.isActive ? 'yes' : 'no',
+            ...(superAdmin
+              ? [
+                  (r.netRevenue ?? 0).toFixed(2),
+                  (r.cost ?? 0).toFixed(2),
+                  r.profit == null ? (r.costMissing ? 'cost missing' : '') : r.profit.toFixed(2),
+                  r.margin == null ? '' : (r.margin * 100).toFixed(1),
+                ]
+              : []),
           ]
             .map(csvCell)
             .join(','),
