@@ -3,10 +3,11 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { AccountCard } from '@/components/features/account/AccountCard';
+import { Pagination } from '@/components/features/admin/Pagination';
 import { adminApi } from '@/lib/adminApi';
 import { ORDER_STATUS_LABEL, ORDER_STATUS_TONE, PAYMENT_METHOD_LABEL } from '@/lib/orderStatus';
 import { useAuthStore } from '@/stores/authStore';
-import type { AdminOrderListItem } from '@/types/admin';
+import type { AdminOrderPage } from '@/types/admin';
 
 const STATUS_TABS: Array<{ value: string; label: string }> = [
   { value: 'ALL', label: 'All' },
@@ -52,7 +53,11 @@ export function OrdersListClient({
   const [needsTracking, setNeedsTracking] = useState(initialNeedsTracking);
   const [q, setQ] = useState('');
   const [debouncedQ, setDebouncedQ] = useState('');
-  const [rows, setRows] = useState<AdminOrderListItem[] | null>(null);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(25);
+  const [data, setData] = useState<AdminOrderPage | null>(null);
+  // Tab counts from the last answer, kept while the next page loads.
+  const [counts, setCounts] = useState<Record<string, number> | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -63,21 +68,30 @@ export function OrdersListClient({
   useEffect(() => {
     if (!hydrated) return;
     let ignore = false;
-    setRows(null);
+    setData(null);
     setError(null);
     adminApi
-      .listOrders(
+      .listOrdersPage(
         {
           status,
           paymentMethod: paymentMethod ?? undefined,
           needsTracking,
           q: debouncedQ || undefined,
-          limit: 200,
+          page,
+          pageSize,
         },
-        token
+        token,
       )
-      .then((data) => {
-        if (!ignore) setRows(data);
+      .then((res) => {
+        if (ignore) return;
+        // Past the last page (e.g. after a filter shrank the list): go back to the last one.
+        const lastPage = Math.max(1, Math.ceil(res.total / res.pageSize));
+        if (res.page > lastPage) {
+          setPage(lastPage);
+          return;
+        }
+        setData(res);
+        setCounts(res.statusCounts);
       })
       .catch((err: Error) => {
         if (!ignore) setError(err.message);
@@ -85,7 +99,16 @@ export function OrdersListClient({
     return () => {
       ignore = true;
     };
-  }, [status, paymentMethod, needsTracking, debouncedQ, token, hydrated]);
+  }, [status, paymentMethod, needsTracking, debouncedQ, page, pageSize, token, hydrated]);
+
+  // A new filter or search starts again from page 1.
+  const filterKey = `${status}|${paymentMethod}|${needsTracking}|${debouncedQ}`;
+  const [lastFilterKey, setLastFilterKey] = useState(filterKey);
+  if (filterKey !== lastFilterKey) {
+    setLastFilterKey(filterKey);
+    setPage(1);
+  }
+  const rows = data?.items ?? null;
 
   const extraFilters = [
     paymentMethod && (PAYMENT_METHOD_LABEL[paymentMethod] ?? paymentMethod),
@@ -110,6 +133,15 @@ export function OrdersListClient({
             }`}
           >
             {tab.label}
+            {counts && (
+              <span
+                className={`ml-1.5 rounded-full px-1.5 text-[0.7rem] ${
+                  status === tab.value ? 'bg-white/20' : 'bg-brand-cream text-brand-ink-soft'
+                }`}
+              >
+                {(counts[tab.value] ?? 0).toLocaleString('en-LK')}
+              </span>
+            )}
           </button>
         ))}
       </div>
@@ -209,6 +241,24 @@ export function OrdersListClient({
             </tbody>
           </table>
         </div>
+      )}
+      {data && data.total > 0 && (
+        <Pagination
+          className="mt-4"
+          page={data.page}
+          pageSize={data.pageSize}
+          total={data.total}
+          noun="orders"
+          onPageChange={(p) => {
+            setPage(p);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
+          pageSizes={[25, 50, 100]}
+          onPageSizeChange={(s) => {
+            setPageSize(s);
+            setPage(1);
+          }}
+        />
       )}
     </AccountCard>
   );

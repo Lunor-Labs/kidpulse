@@ -67,6 +67,20 @@ export interface ListFilter {
   limit?: number;
 }
 
+export interface PageFilter extends Omit<ListFilter, 'limit'> {
+  page?: number;
+  pageSize?: number;
+}
+
+export interface AdminOrderPageDto {
+  items: AdminOrderListItemDto[];
+  total: number;
+  page: number;
+  pageSize: number;
+  /** Orders per status for the same search and filters, ignoring the status tab. */
+  statusCounts: Record<string, number>;
+}
+
 export interface UpdateShippingInput {
   shipFullName?: string;
   shipPhone?: string;
@@ -78,12 +92,63 @@ export interface UpdateShippingInput {
   shipCountry?: string;
 }
 
+const LIST_SELECT = {
+  id: true,
+  orderNumber: true,
+  status: true,
+  paymentMethod: true,
+  paymentStatus: true,
+  total: true,
+  currency: true,
+  shipFullName: true,
+  shipEmail: true,
+  shipPhone: true,
+  shipCity: true,
+  shipDistrict: true,
+  createdAt: true,
+  _count: { select: { items: true } },
+} as const;
+
+function toListItem(r: {
+  id: string;
+  orderNumber: string;
+  status: string;
+  paymentMethod: string;
+  paymentStatus: string;
+  total: unknown;
+  currency: string;
+  shipFullName: string;
+  shipEmail: string;
+  shipPhone: string;
+  shipCity: string;
+  shipDistrict: string;
+  createdAt: Date;
+  _count: { items: number };
+}): AdminOrderListItemDto {
+  return {
+    id: r.id,
+    orderNumber: r.orderNumber,
+    status: r.status,
+    paymentMethod: r.paymentMethod,
+    paymentStatus: r.paymentStatus,
+    total: Number(r.total),
+    currency: r.currency,
+    customerName: r.shipFullName,
+    customerEmail: r.shipEmail,
+    customerPhone: r.shipPhone,
+    city: r.shipCity,
+    district: r.shipDistrict,
+    itemCount: r._count.items,
+    createdAt: r.createdAt.toISOString(),
+  };
+}
+
 export class AdminOrderService {
   constructor(private emailService = new EmailService()) {}
 
-  async list(filter: ListFilter): Promise<AdminOrderListItemDto[]> {
+  /** Filters shared by the list and its pages; the status tab is applied separately. */
+  private baseWhere(filter: Omit<ListFilter, 'limit' | 'status'>): Record<string, unknown> {
     const where: Record<string, unknown> = {};
-    if (filter.status && filter.status !== 'ALL') where.status = filter.status;
     if (filter.paymentMethod) where.paymentMethod = filter.paymentMethod;
     if (filter.needsTracking) where.trackingNumber = null;
     if (filter.search?.trim()) {
@@ -95,43 +160,44 @@ export class AdminOrderService {
         { shipPhone: { contains: q, mode: 'insensitive' } },
       ];
     }
+    return where;
+  }
+
+  async list(filter: ListFilter): Promise<AdminOrderListItemDto[]> {
+    const where = this.baseWhere(filter);
+    if (filter.status && filter.status !== 'ALL') where.status = filter.status;
     const rows = await prisma.order.findMany({
       where,
       orderBy: { createdAt: 'desc' },
       take: Math.min(Math.max(filter.limit ?? 100, 1), 500),
-      select: {
-        id: true,
-        orderNumber: true,
-        status: true,
-        paymentMethod: true,
-        paymentStatus: true,
-        total: true,
-        currency: true,
-        shipFullName: true,
-        shipEmail: true,
-        shipPhone: true,
-        shipCity: true,
-        shipDistrict: true,
-        createdAt: true,
-        _count: { select: { items: true } },
-      },
+      select: LIST_SELECT,
     });
-    return rows.map((r) => ({
-      id: r.id,
-      orderNumber: r.orderNumber,
-      status: r.status,
-      paymentMethod: r.paymentMethod,
-      paymentStatus: r.paymentStatus,
-      total: Number(r.total),
-      currency: r.currency,
-      customerName: r.shipFullName,
-      customerEmail: r.shipEmail,
-      customerPhone: r.shipPhone,
-      city: r.shipCity,
-      district: r.shipDistrict,
-      itemCount: r._count.items,
-      createdAt: r.createdAt.toISOString(),
-    }));
+    return rows.map(toListItem);
+  }
+
+  /** One page of orders, the total, and per-status counts for the tabs. */
+  async listPage(filter: PageFilter): Promise<AdminOrderPageDto> {
+    const page = Math.max(1, Math.floor(filter.page ?? 1));
+    const pageSize = Math.min(100, Math.max(10, Math.floor(filter.pageSize ?? 25)));
+    const base = this.baseWhere(filter);
+    const where = filter.status && filter.status !== 'ALL' ? { ...base, status: filter.status } : base;
+    const [rows, total, groups] = await Promise.all([
+      prisma.order.findMany({
+        where,
+        orderBy: { createdAt: 'desc' },
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+        select: LIST_SELECT,
+      }),
+      prisma.order.count({ where }),
+      prisma.order.groupBy({ by: ['status'], where: base, _count: { _all: true } }),
+    ]);
+    const statusCounts: Record<string, number> = { ALL: 0 };
+    for (const g of groups) {
+      statusCounts[g.status] = g._count._all;
+      statusCounts.ALL += g._count._all;
+    }
+    return { items: rows.map(toListItem), total, page, pageSize, statusCounts };
   }
 
   async getByNumber(orderNumber: string): Promise<AdminOrderDetailDto> {

@@ -15,7 +15,7 @@ export class AdminOrderController {
     private orderService = new AdminOrderService(),
     private invoiceService = new InvoiceService(),
     private trackingService = courierTrackingService,
-    private giftCardPdfService = new GiftCardPdfService()
+    private giftCardPdfService = new GiftCardPdfService(),
   ) {}
 
   list = async (req: Request, res: Response, next: NextFunction) => {
@@ -25,6 +25,20 @@ export class AdminOrderController {
         typeof req.query.paymentMethod === 'string' ? req.query.paymentMethod : undefined;
       const needsTracking = req.query.needsTracking === '1';
       const search = typeof req.query.q === 'string' ? req.query.q : undefined;
+      if (typeof req.query.page === 'string') {
+        const num = (v: unknown) =>
+          typeof v === 'string' ? Number.parseInt(v, 10) || undefined : undefined;
+        const data = await this.orderService.listPage({
+          status,
+          paymentMethod,
+          needsTracking,
+          search,
+          page: num(req.query.page),
+          pageSize: num(req.query.pageSize),
+        });
+        res.json({ data });
+        return;
+      }
       const limit =
         typeof req.query.limit === 'string' ? Number.parseInt(req.query.limit, 10) : undefined;
       const rows = await this.orderService.list({
@@ -68,7 +82,7 @@ export class AdminOrderController {
         req.params.id,
         body.status,
         req.user,
-        body.note ?? null
+        body.note ?? null,
       );
       res.json({ data: row });
     } catch (error) {
@@ -104,7 +118,7 @@ export class AdminOrderController {
       const row = await this.orderService.cancelBankPayment(
         req.params.id,
         req.user,
-        body?.note ?? null
+        body?.note ?? null,
       );
       res.json({ data: row });
     } catch (error) {
@@ -116,10 +130,7 @@ export class AdminOrderController {
     try {
       const order = await this.orderService.getForInvoice(req.params.orderNumber);
       res.setHeader('Content-Type', 'application/pdf');
-      res.setHeader(
-        'Content-Disposition',
-        `inline; filename="invoice-${order.orderNumber}.pdf"`
-      );
+      res.setHeader('Content-Disposition', `inline; filename="invoice-${order.orderNumber}.pdf"`);
       this.invoiceService.streamInvoice(order, res);
     } catch (error) {
       next(error);
@@ -132,7 +143,7 @@ export class AdminOrderController {
       res.setHeader('Content-Type', 'application/pdf');
       res.setHeader(
         'Content-Disposition',
-        `inline; filename="packing-slip-${order.orderNumber}.pdf"`
+        `inline; filename="packing-slip-${order.orderNumber}.pdf"`,
       );
       this.invoiceService.streamPackingSlip(order, res);
     } catch (error) {
@@ -157,7 +168,7 @@ export class AdminOrderController {
       const row = await this.orderService.updateTracking(
         req.params.id,
         body.trackingNumber ?? null,
-        req.user
+        req.user,
       );
       res.json({ data: row });
     } catch (error) {

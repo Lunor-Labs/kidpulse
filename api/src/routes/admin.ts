@@ -61,6 +61,9 @@ adminRouter.use(authenticate, requireRole('staff', 'super_admin'), adminActionLo
 
 adminRouter.get('/dashboard', products.dashboard);
 adminRouter.get('/dashboard/overview', dashboard.overview);
+adminRouter.get('/dashboard/insights', dashboard.insights);
+adminRouter.get('/dashboard/products', dashboard.products);
+adminRouter.get('/dashboard/products.csv', dashboard.productsCsv);
 
 adminRouter.get('/categories', categories.list);
 adminRouter.get('/categories/:id', categories.get);
