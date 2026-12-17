@@ -52,6 +52,11 @@ function buildProductListQuery(filters: ProductListFilters): string {
 }
 
 // ✅ all content fetches use no-store so admin changes appear immediately
+/** Categories for the header on every page: cached for 5 minutes, unlike getCategories. */
+export function getNavCategories(): Promise<Category[]> {
+  return apiGet<Category[]>('/api/v1/categories', 300);
+}
+
 export function getCategories(): Promise<Category[]> {
   return apiGetFresh<Category[]>('/api/v1/categories');
 }

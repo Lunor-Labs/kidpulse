@@ -1,25 +1,50 @@
-const BADGES = [
-    { icon: '🚚', label: 'Free delivery over Rs. 5,000', bg: 'bg-[#fff4e0]' },
-    { icon: '↩️', label: '7-day easy returns',           bg: 'bg-[#fde9f0]' },
-    { icon: '🔒', label: 'Secure checkout',              bg: 'bg-[#e7f6ff]' },
-    { icon: '💬', label: 'WhatsApp support',             bg: 'bg-[#eef8e1]' },
-  ];
-  
-  export function TrustBadges() {
-    return (
-      <div className="rounded-[18px] border border-brand-line bg-white p-4">
-        <div className="flex flex-col gap-3">
-          {BADGES.map(({ icon, label, bg }) => (
-            <div key={label} className="flex items-center gap-3 text-[0.82rem] text-brand-ink-soft">
-              <span
-                className={`flex h-[28px] w-[28px] shrink-0 items-center justify-center rounded-[8px] text-base ${bg}`}
-              >
-                {icon}
+import Link from 'next/link';
+import { SHOP_PROMISES } from '@/components/features/promises/shopPromises';
+
+/** Delivery, payment, returns and support, beside each product; same icons as the home page. */
+export function TrustBadges() {
+  return (
+    <ul className="divide-y divide-brand-line overflow-hidden rounded-[18px] border border-brand-line bg-white shadow-[0_6px_24px_rgba(27,11,128,0.05)]">
+      {SHOP_PROMISES.map(({ title, short, href, icon, tint }) => {
+        const body = (
+          <>
+            <span
+              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-transform duration-300 group-hover:scale-110 ${tint}`}
+            >
+              {icon}
+            </span>
+            <span className="min-w-0">
+              <span className="block text-[0.86rem] font-bold leading-tight text-brand-indigo">
+                {title}
               </span>
-              {label}
-            </div>
-          ))}
-        </div>
-      </div>
-    );
-  }
+              <span className="mt-0.5 block text-[0.76rem] leading-snug text-brand-ink-soft">
+                {short}
+              </span>
+            </span>
+          </>
+        );
+        const className = 'group flex items-center gap-3 px-4 py-3';
+        return (
+          <li key={title}>
+            {href === null ? (
+              <div className={className}>{body}</div>
+            ) : href.startsWith('http') ? (
+              <a
+                href={href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={`${className} transition-colors hover:bg-brand-paper`}
+              >
+                {body}
+              </a>
+            ) : (
+              <Link href={href} className={`${className} transition-colors hover:bg-brand-paper`}>
+                {body}
+              </Link>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
