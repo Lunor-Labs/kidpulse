@@ -80,6 +80,8 @@ interface LineDraft {
   quantity: number;
   /** Empty means the catalogue price. */
   priceText: string;
+  /** What was agreed, e.g. for a custom kit; added to the item name. */
+  details: string;
   card: CardDraft | null;
 }
 
@@ -96,6 +98,7 @@ const newLine = (): LineDraft => ({
   characters: {},
   quantity: 1,
   priceText: '',
+  details: '',
   card: null,
 });
 
@@ -245,7 +248,8 @@ export function NewOrderClient() {
     adminApi
       .listProducts(token)
       .then((all) =>
-        setProducts(all.filter((p) => p.isActive).sort((a, b) => a.name.localeCompare(b.name))),
+        // Hidden products (e.g. custom kits) can be ordered here, never on the website.
+        setProducts([...all].sort((a, b) => a.name.localeCompare(b.name))),
       )
       .catch((err: Error) => setLoadError(err.message));
     adminApi
@@ -382,6 +386,7 @@ export function NewOrderClient() {
           : null,
         quantity: line.quantity,
         unitPrice: custom,
+        details: line.details.trim() || null,
         giftCard: line.card
           ? {
               designId: line.card.designId,
@@ -655,11 +660,26 @@ export function NewOrderClient() {
                               }
                             >
                               <option value="">Choose…</option>
-                              {products.map((p) => (
-                                <option key={p.id} value={p.id}>
-                                  {p.name}
-                                </option>
-                              ))}
+                              <optgroup label="In the shop">
+                                {products
+                                  .filter((p) => p.isActive)
+                                  .map((p) => (
+                                    <option key={p.id} value={p.id}>
+                                      {p.name}
+                                    </option>
+                                  ))}
+                              </optgroup>
+                              {products.some((p) => !p.isActive) && (
+                                <optgroup label="Hidden from shop (custom kits etc.)">
+                                  {products
+                                    .filter((p) => !p.isActive)
+                                    .map((p) => (
+                                      <option key={p.id} value={p.id}>
+                                        {p.name}
+                                      </option>
+                                    ))}
+                                </optgroup>
+                              )}
                             </select>
                           </div>
                           <div className="sm:col-span-2">
@@ -673,7 +693,10 @@ export function NewOrderClient() {
                               onChange={(e) =>
                                 updateLine(line.key, {
                                   // Empty while typing; checked when saving.
-                                  quantity: Math.min(99, Math.max(0, Math.floor(Number(e.target.value) || 0))),
+                                  quantity: Math.min(
+                                    99,
+                                    Math.max(0, Math.floor(Number(e.target.value) || 0)),
+                                  ),
                                 })
                               }
                             />
@@ -768,6 +791,25 @@ export function NewOrderClient() {
                                   </div>
                                 </div>
                               )}
+                            </div>
+                          )}
+
+                          {product && (
+                            <div className="sm:col-span-12">
+                              <label className={label}>
+                                Details (optional) — printed on the order and invoice
+                              </label>
+                              <input
+                                className={input}
+                                maxLength={120}
+                                placeholder={
+                                  product.isActive
+                                    ? 'e.g. gift wrapped'
+                                    : 'e.g. dinosaur theme, 15 pieces, name Senuri'
+                                }
+                                value={line.details}
+                                onChange={(e) => updateLine(line.key, { details: e.target.value })}
+                              />
                             </div>
                           )}
 

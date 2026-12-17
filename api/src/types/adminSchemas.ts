@@ -266,6 +266,8 @@ export const MANUAL_PAYMENT_METHODS = ['COD', 'BANK_TRANSFER', 'CASH', 'CARD'] a
 const manualOrderLineSchema = cartItemSchema.extend({
   /** Leave out to charge the catalogue price; set for an agreed price. */
   unitPrice: z.number().nonnegative().max(1_000_000).nullable().optional(),
+  /** What was agreed for this line, e.g. "dinosaur theme, 15 pieces"; added to the item name. */
+  details: z.string().trim().max(120).nullable().optional(),
 });
 
 export const manualOrderSchema = z
