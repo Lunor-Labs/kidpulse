@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
+import { ProductPicker } from '@/components/features/admin/ProductPicker';
 import { adminApi } from '@/lib/adminApi';
 import { GIFT_CARD_MIN_GIFTS, READY_MADE_MESSAGES } from '@/lib/giftCard';
 import { GIFT_CARD_DESIGNS } from '@/lib/giftCardDesigns';
@@ -646,41 +647,19 @@ export function NewOrderClient() {
                         <div className="grid min-w-0 flex-1 gap-3 sm:grid-cols-12">
                           <div className="sm:col-span-6">
                             <label className={label}>Product</label>
-                            <select
-                              className={input}
+                            <ProductPicker
+                              products={products}
                               value={line.productId}
-                              onChange={(e) =>
+                              onChange={(productId) =>
                                 updateLine(line.key, {
-                                  productId: e.target.value,
+                                  productId,
                                   variantId: '',
                                   packId: '',
                                   characters: {},
                                   card: null,
                                 })
                               }
-                            >
-                              <option value="">Choose…</option>
-                              <optgroup label="In the shop">
-                                {products
-                                  .filter((p) => p.isActive)
-                                  .map((p) => (
-                                    <option key={p.id} value={p.id}>
-                                      {p.name}
-                                    </option>
-                                  ))}
-                              </optgroup>
-                              {products.some((p) => !p.isActive) && (
-                                <optgroup label="Hidden from shop (custom kits etc.)">
-                                  {products
-                                    .filter((p) => !p.isActive)
-                                    .map((p) => (
-                                      <option key={p.id} value={p.id}>
-                                        {p.name}
-                                      </option>
-                                    ))}
-                                </optgroup>
-                              )}
-                            </select>
+                            />
                           </div>
                           <div className="sm:col-span-2">
                             <label className={label}>Qty</label>
