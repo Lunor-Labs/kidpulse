@@ -39,13 +39,13 @@ export function HeroCarousel({ banners }: { banners: HomeBanner[] }) {
       {/* ── Main two-column grid ── */}
       <div
         key={active.id}
-        className="animate-hero-fade relative mx-auto grid max-w-7xl items-center gap-10 px-5 pb-6 sm:px-8 md:grid-cols-2"
+        className="animate-hero-fade relative mx-auto grid max-w-7xl items-center gap-2 px-5 sm:px-8 md:grid-cols-[1fr_1.05fr] md:gap-6 lg:grid-cols-[minmax(0,500px)_1fr] lg:gap-4 lg:px-12"
       >
         {/* LEFT — Copy */}
-        <div className="py-6">
+        <div className="pt-6 md:py-10 lg:pl-6">
 
           {/* Eyebrow pill */}
-          <div className="mb-5 inline-flex items-center gap-2 rounded-full bg-brand-indigo/10 px-4 py-[7px] text-xs font-bold text-brand-indigo">
+          <div className="mb-4 inline-flex items-center gap-2 rounded-full bg-brand-indigo/10 px-4 py-[7px] text-xs font-bold text-brand-indigo">
             <span
               aria-hidden
               className="animate-pulse-dot inline-block h-[7px] w-[7px] rounded-full bg-brand-berry"
@@ -73,7 +73,7 @@ export function HeroCarousel({ banners }: { banners: HomeBanner[] }) {
           {/* ✅ CTA button moved here — left-aligned below subheadline */}
           <Link
             href={active.ctaHref ?? '/products'}
-            className="mt-6 inline-flex items-center gap-2 rounded-[14px] bg-brand-gold px-8 py-3.5 text-[1rem] font-bold text-brand-indigo transition-transform hover:-translate-y-0.5 active:translate-y-0.5"
+            className="mt-5 inline-flex items-center gap-2 rounded-[14px] bg-brand-gold px-8 py-3.5 text-[1rem] font-bold text-brand-indigo transition-transform hover:-translate-y-0.5 active:translate-y-0.5"
             style={{ boxShadow: '0 6px 0 #e8af00' }}
           >
             {active.ctaLabel ?? '🛍️ Shop Now'}
@@ -81,7 +81,7 @@ export function HeroCarousel({ banners }: { banners: HomeBanner[] }) {
         </div>
 
         {/* RIGHT — Art */}
-        <div className="relative flex h-[340px] items-end justify-center sm:h-[440px]">
+        <div className="relative flex items-center justify-center md:justify-start md:py-6">
 
 
 
@@ -92,14 +92,14 @@ export function HeroCarousel({ banners }: { banners: HomeBanner[] }) {
             width={420}
             height={420}
             priority
-            className="relative z-10 h-[300px] w-auto max-w-full object-contain drop-shadow-[0_18px_30px_rgba(27,11,128,0.18)] sm:h-[420px]"
+            className="relative z-10 h-[230px] w-auto max-w-full object-contain drop-shadow-[0_18px_30px_rgba(27,11,128,0.18)] sm:h-[300px] md:h-[380px] lg:h-[420px]"
           />
 
         </div>
       </div>
 
       {/* ── Carousel dots only — no extra padding ── */}
-      <div className="relative z-10 flex justify-center gap-2 py-3">
+      <div className="relative z-10 flex justify-center gap-2 pb-4 pt-1">
         {banners.length > 1 ? (
           banners.map((b, i) => (
             <button

@@ -1,26 +1,53 @@
-const items = [
-    { icon: '🚚', label: 'Islandwide Delivery', color: 'bg-brand-gold' },
-    { icon: '🔒', label: 'Secure Bank & Card Payments', color: 'bg-brand-berry' },
-    { icon: '↩️', label: '7-Day Easy Returns', color: 'bg-brand-sky' },
-    { icon: '💬', label: 'WhatsApp Order Support', color: 'bg-brand-olive' },
-  ];
-  
-  export function DeliveryStrip() {
-    return (
-      <div className="bg-white px-5 pb-6 pt-2 sm:px-8">
-        <div className="mx-auto max-w-7xl rounded-[18px] bg-brand-indigo p-4 sm:p-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {items.map(({ icon, label, color }) => (
-            <div
-              key={label}
-              className="flex items-center gap-3 rounded-[14px] border border-white/10 bg-white/[0.08] px-[18px] py-4 text-[0.86rem] font-semibold text-white"
-            >
-              <span className={`flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-[10px] text-xl ${color}`}>
+import Link from 'next/link';
+import { SHOP_PROMISES } from '@/components/features/promises/shopPromises';
+
+/** Delivery, payment, returns and support promises, under the hero. */
+export function DeliveryStrip() {
+  return (
+    <section aria-label="Why shop with KidPulse" className="px-5 pb-2 pt-6 sm:px-8">
+      <ul className="mx-auto grid max-w-7xl grid-cols-2 gap-px overflow-hidden rounded-[22px] border border-brand-line bg-brand-line shadow-[0_6px_24px_rgba(27,11,128,0.06)] lg:grid-cols-4">
+        {SHOP_PROMISES.map(({ title, text, href, icon, tint }) => {
+          const body = (
+            <>
+              <span
+                className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-transform duration-300 group-hover:scale-110 ${tint}`}
+              >
                 {icon}
               </span>
-              {label}
-            </div>
-          ))}
-        </div>
-      </div>
-    );
-  }
+              <span className="min-w-0">
+                <span className="block text-[0.88rem] font-bold leading-tight text-brand-indigo sm:text-[0.95rem]">
+                  {title}
+                </span>
+                <span className="mt-0.5 block text-[0.74rem] leading-snug text-brand-ink-soft sm:text-[0.8rem]">
+                  {text}
+                </span>
+              </span>
+            </>
+          );
+          const className =
+            'group flex h-full flex-col items-start gap-2.5 bg-white px-4 py-4 sm:flex-row sm:items-center sm:gap-3.5 sm:px-6 sm:py-5';
+          return (
+            <li key={title}>
+              {href === null ? (
+                <div className={className}>{body}</div>
+              ) : href.startsWith('http') ? (
+                <a
+                  href={href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={`${className} transition-colors hover:bg-brand-paper`}
+                >
+                  {body}
+                </a>
+              ) : (
+                <Link href={href} className={`${className} transition-colors hover:bg-brand-paper`}>
+                  {body}
+                </Link>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}

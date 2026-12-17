@@ -7,7 +7,6 @@ import { MomentsGallery } from '@/components/features/home/MomentsGallery';
 import { NewsletterSignup } from '@/components/features/home/NewsletterSignup';
 import { SaleBanner } from '@/components/features/home/SaleBanner';
 import { Testimonials } from '@/components/features/home/Testimonials';
-import { TrustRow } from '@/components/features/home/TrustRow';
 import { Skeleton } from '@/components/ui/Skeleton';
 
 function HeroSkeleton() {
@@ -20,10 +19,12 @@ function HeroSkeleton() {
 
 function CategoryCardsSkeleton() {
   return (
-    <div className="mx-auto max-w-7xl px-5 py-8 sm:px-8">
-      <div className="grid grid-cols-2 gap-[18px] lg:grid-cols-4">
+    <div className="mx-auto max-w-7xl px-5 py-10 sm:px-8">
+      <Skeleton className="mb-6 h-[110px] w-full max-w-[520px]" />
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        <Skeleton className="col-span-2 h-[340px] lg:row-span-2 lg:h-auto" />
         {Array.from({ length: 4 }).map((_, i) => (
-          <Skeleton key={i} className="h-[210px]" />
+          <Skeleton key={i} className="h-[220px] lg:h-[280px]" />
         ))}
       </div>
     </div>
@@ -48,7 +49,6 @@ export default function HomePage() {
       <Suspense fallback={<HeroSkeleton />}>
         <HeroSlider />
       </Suspense>
-      <TrustRow />
       <DeliveryStrip />
       <Suspense fallback={<CategoryCardsSkeleton />}>
         <CategoryCards />

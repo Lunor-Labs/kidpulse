@@ -3,71 +3,168 @@ import Link from 'next/link';
 import { getCategories } from '@/lib/api';
 import type { Category } from '@/types/catalog';
 
-const CATEGORY_CONFIG: Record<string, {
-  emoji: string;
-  image: string;
-  gradient: string;
-}> = {
-  'painting-kits': {
-    emoji: '🖌️',
+/** Short line under each collection's name, and a fallback picture. */
+const CATEGORY_COPY: Record<string, { tagline: string; image?: string }> = {
+  'painting-kit': {
+    tagline: 'Paint-your-own figurines, brushes and colours in one box',
     image: '/images/categories/painting-kits.webp',
-    gradient: 'linear-gradient(135deg, #ed3f7f, #a0245a)',
   },
-  'stem-kits': {
-    emoji: '🧪',
-    image: '/images/categories/stem-kits.jpg',
-    gradient: 'linear-gradient(135deg, #1b0b80, #38b6ff)',
+  'painting-kits': {
+    tagline: 'Paint-your-own figurines, brushes and colours in one box',
+    image: '/images/categories/painting-kits.webp',
   },
-  'gift-collections': {
-    emoji: '🎁',
-    image: '/images/categories/gift-collections.jpg',
-    gradient: 'linear-gradient(135deg, #ffc300, #e8661a)',
-  },
-  'learning-toys': {
-    emoji: '🦁',
+  'learning-tools': {
+    tagline: 'Hands-on number play',
     image: '/images/categories/learning-toys.jpg',
-    gradient: 'linear-gradient(135deg, #8fb821, #3a7a10)',
   },
+  'learning-kit': { tagline: 'Build, paint, play', image: '/images/categories/stem-kits.jpg' },
+  'flexi-toys': { tagline: 'Bendy, poseable pals' },
 };
+
+/** Soft background, then the arrow button's colour, per tile in order. */
+const TILE_COLOURS = [
+  { bg: 'bg-[#fff1c7]', tagline: 'text-brand-ink-soft' },
+  { bg: 'bg-[#dcecff]', tagline: 'text-brand-sky-deep' },
+  { bg: 'bg-[#dff3e4]', tagline: 'text-[#3f7d4f]' },
+  { bg: 'bg-[#ffe3ea]', tagline: 'text-brand-berry-deep' },
+  { bg: 'bg-[#ece5ff]', tagline: 'text-brand-indigo' },
+];
 
 const FALLBACK_CATEGORIES: Category[] = [
   {
     id: '1',
     name: 'Painting Kits',
-    slug: 'painting-kits',
+    slug: 'painting-kit',
     description: null,
     imageUrl: null,
     sortOrder: 1,
-    productCount: 24,
+    productCount: 1,
   },
   {
     id: '2',
-    name: 'STEM Kits',
-    slug: 'stem-kits',
+    name: 'Learning Tools',
+    slug: 'learning-tools',
     description: null,
     imageUrl: null,
     sortOrder: 2,
-    productCount: 18,
+    productCount: 1,
   },
   {
     id: '3',
-    name: 'Gift Collections',
-    slug: 'gift-collections',
+    name: '3D Puzzles',
+    slug: 'learning-kit',
     description: null,
     imageUrl: null,
     sortOrder: 3,
-    productCount: 0,
+    productCount: 1,
   },
   {
     id: '4',
-    name: 'Learning Toys',
-    slug: 'learning-toys',
+    name: 'Flexi Toys',
+    slug: 'flexi-toys',
     description: null,
     imageUrl: null,
     sortOrder: 4,
-    productCount: 0,
+    productCount: 1,
   },
 ];
+
+interface Tile {
+  key: string;
+  name: string;
+  tagline: string;
+  href: string;
+  image: string | null;
+}
+
+/** Return gifts are a product, not a category, but belong with the collections. */
+const GIFT_SETS_TILE: Tile = {
+  key: 'gift-sets',
+  name: 'Gift Sets',
+  tagline: 'Ready-to-give return gifts',
+  href: '/products/kidpulse-special-return-gifts',
+  image: '/images/categories/gift-sets.webp',
+};
+
+function toTile(c: Category): Tile {
+  const copy = CATEGORY_COPY[c.slug];
+  return {
+    key: c.id,
+    name: c.name,
+    tagline: copy?.tagline ?? `${c.productCount} product${c.productCount === 1 ? '' : 's'}`,
+    href: `/products?category=${c.slug}`,
+    image: c.imageUrl ?? copy?.image ?? null,
+  };
+}
+
+function Arrow({ featured }: { featured: boolean }) {
+  return (
+    <span
+      aria-hidden
+      className={`shrink-0 items-center justify-center rounded-full text-brand-ink shadow-[0_2px_8px_rgba(27,11,128,0.12)] transition-transform duration-300 group-hover:translate-x-0.5 group-hover:scale-110 ${
+        featured ? 'flex h-11 w-11 bg-brand-gold text-lg' : 'hidden h-9 w-9 bg-white text-base sm:flex'
+      }`}
+    >
+      →
+    </span>
+  );
+}
+
+function CollectionTile({ tile, index }: { tile: Tile; index: number }) {
+  const featured = index === 0;
+  const colour = TILE_COLOURS[index % TILE_COLOURS.length];
+  return (
+    <Link
+      href={tile.href}
+      className={`group flex flex-col rounded-[24px] p-2.5 transition-[transform,box-shadow] duration-300 hover:-translate-y-1 hover:shadow-[0_14px_30px_rgba(27,11,128,0.14)] ${colour.bg} ${
+        featured ? 'col-span-2 lg:row-span-2' : ''
+      }`}
+    >
+      <div
+        className={`relative overflow-hidden rounded-[18px] bg-white/60 ${
+          featured ? 'aspect-[4/3] lg:aspect-auto lg:min-h-[300px] lg:flex-1' : 'aspect-[4/3]'
+        }`}
+      >
+        {tile.image && (
+          <Image
+            src={tile.image}
+            alt={tile.name}
+            fill
+            sizes={featured ? '(max-width: 1024px) 100vw, 50vw' : '(max-width: 1024px) 50vw, 25vw'}
+            className="object-cover transition-transform duration-500 ease-out group-hover:scale-105"
+          />
+        )}
+        {featured && (
+          <span className="absolute left-3 top-3 flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-[0.75rem] font-bold text-brand-ink shadow-sm">
+            <span className="h-2 w-2 rounded-full bg-brand-gold" />
+            Most loved
+          </span>
+        )}
+      </div>
+      <div
+        className={`flex items-center justify-between gap-3 ${featured ? 'px-3 pb-2 pt-4' : 'px-2 pb-1 pt-3'}`}
+      >
+        <div className="min-w-0">
+          <h3
+            className={`font-chewy font-bold leading-tight text-brand-indigo ${
+              featured ? 'text-[1.7rem] sm:text-[2rem]' : 'text-[1.05rem] sm:text-[1.15rem]'
+            }`}
+          >
+            {tile.name}
+          </h3>
+          <p
+            className={`leading-snug ${colour.tagline} ${
+              featured ? 'text-[0.9rem]' : 'text-[0.76rem] sm:text-[0.8rem]'
+            }`}
+          >
+            {tile.tagline}
+          </p>
+        </div>
+        <Arrow featured={featured} />
+      </div>
+    </Link>
+  );
+}
 
 export async function CategoryCards() {
   let categories: Category[] = [];
@@ -76,62 +173,37 @@ export async function CategoryCards() {
   } catch {
     categories = FALLBACK_CATEGORIES;
   }
+  categories = categories.filter((c) => c.productCount > 0);
   if (categories.length === 0) categories = FALLBACK_CATEGORIES;
 
+  // One big tile and four small ones: the first four collections, then gift sets.
+  const tiles = [...categories.slice(0, 4).map(toTile), GIFT_SETS_TILE];
+
   return (
-    <section className="mx-auto max-w-7xl px-5 py-8 sm:px-8">
-      <div className="grid grid-cols-2 gap-[18px] lg:grid-cols-4">
-        {categories.map((c) => {
-          const comingSoon = c.productCount === 0;
-          const config = CATEGORY_CONFIG[c.slug] ?? {
-            emoji: '⭐',
-            image: null,
-            gradient: 'linear-gradient(135deg, #1b0b80, #38b6ff)',
-          };
+    <section className="mx-auto max-w-7xl px-5 py-10 sm:px-8">
+      <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <span className="mb-3 inline-flex items-center gap-1.5 rounded-full bg-brand-berry/10 px-3 py-1 text-[0.78rem] font-bold text-brand-berry">
+            <span aria-hidden>✦</span> Shop by collection
+          </span>
+          <h2 className="font-chewy text-[1.9rem] font-bold leading-[1.1] text-brand-indigo sm:text-[2.5rem]">
+            Made for little hands,
+            <br />
+            loved by <span className="text-brand-berry">big imaginations</span>.
+          </h2>
+        </div>
+        <Link
+          href="/products"
+          className="inline-flex items-center gap-2 rounded-full border-2 border-brand-indigo px-5 py-2.5 text-[0.88rem] font-bold text-brand-indigo transition-colors hover:bg-brand-indigo hover:text-white"
+        >
+          View all products <span aria-hidden>→</span>
+        </Link>
+      </div>
 
-          return (
-            <Link
-              key={c.id}
-              href={comingSoon ? '#' : `/products?category=${c.slug}`}
-              aria-disabled={comingSoon}
-              className="group relative flex min-h-[210px] flex-col justify-end overflow-hidden rounded-[20px] shadow-[0_4px_18px_rgba(27,11,128,0.13)] transition-[transform,box-shadow] duration-300 ease-out hover:-translate-y-1.5 hover:shadow-[0_16px_36px_rgba(27,11,128,0.26)]"
-              style={{ background: config.gradient }}
-            >
-              {/* Background image — scales up smoothly on hover */}
-              {(c.imageUrl || config.image) && (
-                <div className="absolute inset-0 transition-transform duration-500 ease-out group-hover:scale-110">
-                  <Image
-                    src={c.imageUrl ?? config.image}
-                    alt={c.name}
-                    fill
-                    sizes="(max-width: 768px) 50vw, 25vw"
-                    className="object-cover"
-                  />
-                </div>
-              )}
-
-              {/* Dark gradient overlay — always present, deepens on hover */}
-              <div className="absolute inset-0 bg-gradient-to-t from-[rgba(10,5,50,0.88)] via-[rgba(10,5,50,0.45)] to-[rgba(10,5,50,0.15)] transition-all duration-300 group-hover:from-[rgba(10,5,50,0.92)] group-hover:via-[rgba(10,5,50,0.55)] group-hover:to-[rgba(10,5,50,0.25)]" />
-
-              {/* Content */}
-              <div className="relative z-10 flex flex-col p-5">
-                <h3 className="mb-1 font-chewy text-[1.25rem] font-normal text-white drop-shadow-sm">
-                  {c.name}
-                </h3>
-                <p className="mb-3 text-[0.8rem] font-semibold text-white/75">
-                  {comingSoon
-                    ? 'Coming Soon · Special'
-                    : `${c.productCount} products`}
-                </p>
-
-                {/* Arrow button — white frosted → gold on hover */}
-                <span className="flex h-[34px] w-[34px] items-center justify-center rounded-full border border-white/35 bg-white/[0.18] text-base text-white backdrop-blur-sm transition-all duration-300 group-hover:border-brand-gold group-hover:bg-brand-gold group-hover:text-brand-indigo group-hover:scale-110">
-                  →
-                </span>
-              </div>
-            </Link>
-          );
-        })}
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        {tiles.map((tile, index) => (
+          <CollectionTile key={tile.key} tile={tile} index={index} />
+        ))}
       </div>
     </section>
   );
