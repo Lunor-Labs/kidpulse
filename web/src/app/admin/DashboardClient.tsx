@@ -59,7 +59,7 @@ function Panel({
   return (
     <section
       className={cn(
-        'rounded-[20px] border border-brand-line bg-white p-5 shadow-[0_1px_2px_rgba(28,21,48,0.04),0_12px_32px_-18px_rgba(27,11,128,0.18)] sm:p-6',
+        'min-w-0 rounded-[20px] border border-brand-line bg-white p-5 shadow-[0_1px_2px_rgba(28,21,48,0.04),0_12px_32px_-18px_rgba(27,11,128,0.18)] sm:p-6',
         className,
       )}
     >
@@ -453,6 +453,7 @@ export function AdminDashboardClient() {
                 format={metric === 'revenue' ? lkr : (v) => `${v} orders`}
                 axisFormat={metric === 'revenue' ? lkrCompact : (v) => String(v)}
                 emptyText="No sales in this period yet"
+                height={370}
               />
             </div>
           ) : (
