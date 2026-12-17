@@ -10,6 +10,7 @@ import {
   lkr,
   lkrCompact,
 } from '@/components/features/admin/dashboard/charts';
+import { ProfitPanel } from '@/components/features/admin/costs/ProfitPanel';
 import { ProductBreakdown } from '@/components/features/admin/dashboard/ProductBreakdown';
 import { RecentOrders } from '@/components/features/admin/dashboard/RecentOrders';
 import { percentChange } from '@/components/features/admin/dashboard/SalesSummary';
@@ -158,6 +159,7 @@ function sinceLabel(iso: string | null): string {
 export function AdminDashboardClient() {
   const token = useAuthStore((s) => s.accessToken);
   const hydrated = useAuthStore((s) => s.hydrated);
+  const isSuperAdmin = useAuthStore((s) => s.user?.role === 'super_admin');
   const [range, setRange] = useState<InsightsRangeKey>('30d');
   const [metric, setMetric] = useState<'revenue' | 'orders'>('revenue');
   const [overview, setOverview] = useState<AdminDashboardOverview | null>(null);
@@ -552,12 +554,20 @@ export function AdminDashboardClient() {
         </Panel>
       </div>
 
+      {/* Profit: super admin only */}
+      {hydrated && isSuperAdmin && <ProfitPanel range={range} rangeLabel={r.label} token={token} />}
+
       {/* Products */}
       <Panel
         title="Product breakdown"
         subtitle={`${r.label}. Every product, including ones that have not sold. Click a column to sort.`}
       >
-        <ProductBreakdown range={range} token={token} hydrated={hydrated} />
+        <ProductBreakdown
+          range={range}
+          token={token}
+          hydrated={hydrated}
+          showProfit={hydrated && isSuperAdmin}
+        />
       </Panel>
 
       {/* Recent orders + quick actions */}

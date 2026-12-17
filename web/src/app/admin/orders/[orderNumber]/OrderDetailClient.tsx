@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { AccountCard } from '@/components/features/account/AccountCard';
+import { OrderProfitPanel } from '@/components/features/admin/costs/OrderProfitPanel';
 import { GiftCardSummary } from '@/components/features/gift-cards/GiftCardSummary';
 import { CourierTrackingStatus } from '@/components/features/orders/CourierTrackingStatus';
 import { useCourierTracking } from '@/hooks/useCourierTracking';
@@ -40,6 +41,7 @@ function fullDate(iso: string) {
 export function OrderDetailClient({ orderNumber }: { orderNumber: string }) {
   const token = useAuthStore((s) => s.accessToken);
   const hydrated = useAuthStore((s) => s.hydrated);
+  const isSuperAdmin = useAuthStore((s) => s.user?.role === 'super_admin');
   const [order, setOrder] = useState<AdminOrderDetail | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -417,6 +419,8 @@ export function OrderDetailClient({ orderNumber }: { orderNumber: string }) {
           </table>
         </div>
       </AccountCard>
+
+      {isSuperAdmin && <OrderProfitPanel orderNumber={order.orderNumber} token={token} />}
 
       <ShippingSection
         order={order}

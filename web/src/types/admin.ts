@@ -710,7 +710,7 @@ export interface AdminDashboardInsights {
   generatedAt: string;
 }
 
-export type ProductBreakdownSort = 'revenue' | 'units' | 'orders' | 'stock' | 'name';
+export type ProductBreakdownSort = 'revenue' | 'units' | 'orders' | 'stock' | 'name' | 'profit';
 
 export interface AdminProductBreakdownRow {
   productId: string;
@@ -727,6 +727,12 @@ export interface AdminProductBreakdownRow {
   orders: number;
   cardOrders: number;
   share: number;
+  /** Super admin only: revenue after discounts, cost and profit. */
+  netRevenue?: number;
+  cost?: number;
+  profit?: number | null;
+  margin?: number | null;
+  costMissing?: boolean;
 }
 
 export interface AdminProductBreakdownQuery {
@@ -770,6 +776,8 @@ export interface ManualOrderLine {
   unitPrice?: number | null;
   /** What was agreed, e.g. "dinosaur theme, 15 pieces"; added to the item name. */
   details?: string | null;
+  /** What this line cost the shop; super admin only. Leave out for the product cost. */
+  unitCost?: number | null;
   giftCard?: {
     designId: string;
     childName: string;

@@ -81,6 +81,8 @@ interface LineDraft {
   quantity: number;
   /** Empty means the catalogue price. */
   priceText: string;
+  /** What this line cost the shop, e.g. a custom kit; super admin only. Blank uses the product cost. */
+  costText: string;
   /** What was agreed, e.g. for a custom kit; added to the item name. */
   details: string;
   card: CardDraft | null;
@@ -99,6 +101,7 @@ const newLine = (): LineDraft => ({
   characters: {},
   quantity: 1,
   priceText: '',
+  costText: '',
   details: '',
   card: null,
 });
@@ -216,6 +219,7 @@ export function NewOrderClient() {
   const router = useRouter();
   const token = useAuthStore((s) => s.accessToken);
   const hydrated = useAuthStore((s) => s.hydrated);
+  const isSuperAdmin = useAuthStore((s) => s.user?.role === 'super_admin');
 
   const [products, setProducts] = useState<AdminProduct[] | null>(null);
   const [shippingRule, setShippingRule] = useState({ cost: 350, freeFrom: 5000 });
@@ -361,6 +365,12 @@ export function NewOrderClient() {
         }
       }
     }
+    for (const { line, product } of priced) {
+      const cost = line.costText.trim();
+      if (cost !== '' && !(Number(cost) >= 0)) {
+        return `${product?.name ?? 'An item'}: the cost must be a number`;
+      }
+    }
     if (discount > subtotal) return 'The discount is more than the items total';
     if (paid && status === 'PENDING_PAYMENT') return 'A paid order cannot be waiting for payment';
     return null;
@@ -388,6 +398,7 @@ export function NewOrderClient() {
         quantity: line.quantity,
         unitPrice: custom,
         details: line.details.trim() || null,
+        ...(isSuperAdmin && line.costText.trim() !== '' && { unitCost: Number(line.costText) }),
         giftCard: line.card
           ? {
               designId: line.card.designId,
@@ -774,7 +785,7 @@ export function NewOrderClient() {
                           )}
 
                           {product && (
-                            <div className="sm:col-span-12">
+                            <div className={isSuperAdmin ? 'sm:col-span-9' : 'sm:col-span-12'}>
                               <label className={label}>
                                 Details (optional) — printed on the order and invoice
                               </label>
@@ -788,6 +799,18 @@ export function NewOrderClient() {
                                 }
                                 value={line.details}
                                 onChange={(e) => updateLine(line.key, { details: e.target.value })}
+                              />
+                            </div>
+                          )}
+                          {product && isSuperAdmin && (
+                            <div className="sm:col-span-3">
+                              <label className={label}>Cost each (only you see this)</label>
+                              <input
+                                className={input}
+                                inputMode="decimal"
+                                placeholder={product.isActive ? 'Product cost' : 'What it cost you'}
+                                value={line.costText}
+                                onChange={(e) => updateLine(line.key, { costText: e.target.value })}
                               />
                             </div>
                           )}

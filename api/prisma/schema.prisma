@@ -39,6 +39,8 @@ model Product {
   stockQuantity   Int             @default(0)
   lowStockAlert   Int             @default(5)
   shippingCost      Decimal?        @db.Decimal(10, 2)
+  /// What one unit costs the shop to make or buy; null until entered. Super admin only.
+  costPrice       Decimal?        @db.Decimal(10, 2)
   tags            String[]        @default([])
   ageRangeMin     Int?
   ageRangeMax     Int?
@@ -78,6 +80,8 @@ model ProductVariant {
   sku            String?     @unique
   price          Decimal     @db.Decimal(10, 2)
   compareAtPrice Decimal?    @db.Decimal(10, 2)
+  /// Cost of one unit of this option; null means the product cost applies.
+  costPrice      Decimal?    @db.Decimal(10, 2)
   stockQuantity  Int         @default(0)
   imageUrl       String?
   sortOrder      Int         @default(0)
@@ -253,6 +257,16 @@ model Order {
   trackingNumber   String?
   /// Set when a cancellation put this order's items back in stock, so it can only happen once.
   stockReturnedAt  DateTime?
+  /// Costs copied onto the order when it was placed (or filled in later), so later price
+  /// changes never alter its profit. Null on orders from before costs were kept.
+  costsRecordedAt  DateTime?
+  packagingCost    Decimal             @default(0) @db.Decimal(10, 2)
+  /// What the courier charges the shop; estimated from Settings until the actual is entered.
+  courierCost      Decimal             @default(0) @db.Decimal(10, 2)
+  courierCostActual Boolean            @default(false)
+  /// PayHere fee or COD fee; COD is estimated until the actual is entered.
+  paymentFee       Decimal             @default(0) @db.Decimal(10, 2)
+  paymentFeeActual Boolean             @default(false)
   items            OrderItem[]
   payments         Payment[]
   statusEvents     OrderStatusEvent[]
@@ -312,6 +326,13 @@ model AdminSettings {
   newsletterHeading        String?
   newsletterSubtext        String?
   newsletterDiscountPct    Int?
+  /// Cost settings (super admin only), copied onto each new order.
+  payhereFeePercent        Decimal  @default(0) @db.Decimal(5, 2)
+  codFee                   Decimal  @default(0) @db.Decimal(10, 2)
+  courierCost              Decimal  @default(0) @db.Decimal(10, 2)
+  packagingCost            Decimal  @default(0) @db.Decimal(10, 2)
+  /// Cost of printing one thank-you card.
+  giftCardCost             Decimal  @default(0) @db.Decimal(10, 2)
 
   @@map("admin_settings")
 }
@@ -337,6 +358,10 @@ model OrderItem {
   /// Thank-you card printed for this line, one per gift; shape is giftCardSchema in
   /// src/lib/giftCard.ts. Null on ordinary items.
   giftCard  Json?
+  /// Cost of one unit when the order was placed; null when no cost was known.
+  unitCost  Decimal?        @db.Decimal(10, 2)
+  /// Extra cost for the whole line, e.g. printed thank-you cards.
+  addOnCost Decimal         @default(0) @db.Decimal(10, 2)
   createdAt DateTime        @default(now())
 
   @@index([orderId])
@@ -492,6 +517,8 @@ model VariantStageOption {
   label         String
   selectCount   Int?
   priceOverride Decimal?     @db.Decimal(10, 2)
+  /// Cost of one pack (stage-1 options only); null means the product cost applies.
+  costPrice     Decimal?     @db.Decimal(10, 2)
   stockQuantity Int          @default(0)
   imageUrl      String?
   sortOrder     Int          @default(0)
@@ -537,4 +564,44 @@ model NewsletterSubscriber {
   isActive    Boolean   @default(true)
 
   @@map("newsletter_subscribers")
+}
+/// Every change to a cost, fee or expense: who, when, old and new value.
+model CostChange {
+  id         String   @id @default(cuid())
+  /// PRODUCT, VARIANT, PACK, SETTINGS, ORDER, ORDER_ITEM or EXPENSE.
+  entityType String
+  entityId   String
+  /// Product id for product costs, order id for order costs; for filtering.
+  parentId   String?
+  field      String
+  /// Readable name of what changed, e.g. "Sea Life Kit - 10 pack".
+  label      String
+  oldValue   String?
+  newValue   String?
+  actorId    String?
+  actorEmail String?
+  createdAt  DateTime @default(now())
+
+  @@index([entityType, parentId])
+  @@index([createdAt])
+  @@map("cost_changes")
+}
+
+/// Running costs not tied to one order: ads, salaries, rent, software.
+model Expense {
+  id          String    @id @default(cuid())
+  /// The day the money was spent.
+  spentOn     DateTime  @db.Date
+  category    String
+  description String
+  amount      Decimal   @db.Decimal(12, 2)
+  createdById String?
+  createdBy   String?
+  deletedAt   DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([spentOn])
+  @@index([deletedAt])
+  @@map("expenses")
 }

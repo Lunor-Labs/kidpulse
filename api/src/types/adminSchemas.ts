@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { EXPENSE_CATEGORIES } from '../lib/costs';
 import { cartItemSchema } from './accountSchemas';
 
 const slugRule = z
@@ -268,6 +269,8 @@ const manualOrderLineSchema = cartItemSchema.extend({
   unitPrice: z.number().nonnegative().max(1_000_000).nullable().optional(),
   /** What was agreed for this line, e.g. "dinosaur theme, 15 pieces"; added to the item name. */
   details: z.string().trim().max(120).nullable().optional(),
+  /** What this line cost the shop, e.g. a custom kit; super admin only. Leave out for the catalogue cost. */
+  unitCost: z.number().nonnegative().max(10_000_000).nullable().optional(),
 });
 
 export const manualOrderSchema = z
@@ -325,3 +328,75 @@ export const manualOrderSchema = z
     }
   });
 export type ManualOrderInput = z.infer<typeof manualOrderSchema>;
+
+// ---------- Costs (super admin only) ----------
+
+const cost = z.number().nonnegative().max(10_000_000);
+
+export const costSettingsSchema = z
+  .object({
+    payhereFeePercent: z.number().min(0).max(100),
+    codFee: cost,
+    courierCost: cost,
+    packagingCost: cost,
+    giftCardCost: cost,
+  })
+  .partial();
+export type CostSettingsInput = z.infer<typeof costSettingsSchema>;
+
+export const productCostsSchema = z.object({
+  changes: z
+    .array(
+      z.object({
+        type: z.enum(['PRODUCT', 'VARIANT', 'PACK']),
+        id: z.string().trim().min(1).max(64),
+        /** Null clears the cost. */
+        costPrice: cost.nullable(),
+      }),
+    )
+    .min(1)
+    .max(500),
+});
+export type ProductCostsInput = z.infer<typeof productCostsSchema>;
+
+export const orderCostsSchema = z.object({
+  items: z
+    .array(
+      z.object({
+        id: z.string().trim().min(1).max(64),
+        unitCost: cost.nullable(),
+        addOnCost: cost.optional(),
+      }),
+    )
+    .max(100)
+    .optional(),
+  packagingCost: cost.optional(),
+  courierCost: cost.optional(),
+  courierCostActual: z.boolean().optional(),
+  paymentFee: cost.optional(),
+  paymentFeeActual: z.boolean().optional(),
+});
+export type OrderCostsInput = z.infer<typeof orderCostsSchema>;
+
+export const courierChargesSchema = z.object({
+  orders: z
+    .array(
+      z.object({
+        orderNumber: z.string().trim().min(1).max(40),
+        courierCost: cost,
+        /** COD orders only: the actual COD fee. */
+        paymentFee: cost.optional(),
+      }),
+    )
+    .min(1)
+    .max(200),
+});
+export type CourierChargesInput = z.infer<typeof courierChargesSchema>;
+
+export const expenseSchema = z.object({
+  spentOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Pick a date'),
+  category: z.enum(EXPENSE_CATEGORIES),
+  description: z.string().trim().min(1, 'Add a description').max(200),
+  amount: z.number().positive('Enter an amount').max(100_000_000),
+});
+export type ExpenseInput = z.infer<typeof expenseSchema>;
