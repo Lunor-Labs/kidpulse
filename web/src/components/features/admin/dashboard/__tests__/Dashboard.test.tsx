@@ -87,6 +87,7 @@ describe('RecentOrders', () => {
           {
             id: 'o1',
             orderNumber: 'KP-10001',
+            channel: 'WEBSITE',
             status: 'PENDING',
             paymentMethod: 'COD',
             paymentStatus: 'UNPAID',

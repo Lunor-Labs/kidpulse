@@ -123,6 +123,8 @@ export interface InsightsDto {
   statusCounts: Array<{ status: string; count: number }>;
   series: Array<{ date: string; revenue: number; orders: number }>;
   payments: Array<{ method: string; orders: number; revenue: number }>;
+  /** Website, or the channel staff added orders from. */
+  channels: Array<{ channel: string; orders: number; revenue: number }>;
   categories: Array<{ categoryId: string; name: string; revenue: number; units: number }>;
   generatedAt: string;
 }
@@ -227,7 +229,7 @@ export class AdminInsightsService {
           prisma.order.groupBy({ by: ['status'], _count: { _all: true } }),
           prisma.order.findMany({
             where: sale,
-            select: { createdAt: true, total: true, paymentMethod: true },
+            select: { createdAt: true, total: true, paymentMethod: true, channel: true },
           }),
           prisma.orderItem.findMany({
             where: { order: sale },
@@ -245,6 +247,7 @@ export class AdminInsightsService {
         bucketKeys(range.from, range.to, range.bucket).map((k) => [k, { revenue: 0, orders: 0 }]),
       );
       const payments = new Map<string, { orders: number; revenue: number }>();
+      const channels = new Map<string, { orders: number; revenue: number }>();
       for (const o of orders) {
         const total = Number(o.total);
         const point = series.get(bucketKey(o.createdAt, range.bucket));
@@ -256,6 +259,10 @@ export class AdminInsightsService {
         p.orders += 1;
         p.revenue += total;
         payments.set(o.paymentMethod, p);
+        const c = channels.get(o.channel) ?? { orders: 0, revenue: 0 };
+        c.orders += 1;
+        c.revenue += total;
+        channels.set(o.channel, c);
       }
 
       const categories = new Map<string, { name: string; revenue: number; units: number }>();
@@ -296,6 +303,9 @@ export class AdminInsightsService {
         })),
         payments: [...payments.entries()]
           .map(([method, v]) => ({ method, orders: v.orders, revenue: round2(v.revenue) }))
+          .sort((a, b) => b.revenue - a.revenue),
+        channels: [...channels.entries()]
+          .map(([channel, v]) => ({ channel, orders: v.orders, revenue: round2(v.revenue) }))
           .sort((a, b) => b.revenue - a.revenue),
         categories: [...categories.entries()]
           .map(([categoryId, v]) => ({

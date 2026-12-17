@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { cartItemSchema } from './accountSchemas';
 
 const slugRule = z
   .string()
@@ -248,3 +249,77 @@ export type MomentsGalleryItemInput = z.infer<typeof momentsGalleryItemSchema>;
 export type CategoryUpsertInput = z.infer<typeof categoryUpsertSchema>;
 export type ProductUpsertInput = z.infer<typeof productUpsertSchema>;
 export type ImageUploadInput = z.infer<typeof imageUploadSchema>;
+
+/** Channels staff can add an order from; website orders come through checkout. */
+export const MANUAL_ORDER_CHANNELS = [
+  'WHATSAPP',
+  'FACEBOOK',
+  'INSTAGRAM',
+  'PHONE',
+  'IN_PERSON',
+  'OTHER',
+] as const;
+
+/** How the customer paid, or will pay, for an order staff add by hand. */
+export const MANUAL_PAYMENT_METHODS = ['COD', 'BANK_TRANSFER', 'CASH', 'CARD'] as const;
+
+const manualOrderLineSchema = cartItemSchema.extend({
+  /** Leave out to charge the catalogue price; set for an agreed price. */
+  unitPrice: z.number().nonnegative().max(1_000_000).nullable().optional(),
+});
+
+export const manualOrderSchema = z
+  .object({
+    channel: z.enum(MANUAL_ORDER_CHANNELS),
+    customer: z.object({
+      fullName: z.string().trim().min(1).max(120),
+      phone: z.string().trim().min(6).max(20),
+      email: z
+        .union([z.literal(''), z.email().max(200)])
+        .nullable()
+        .optional()
+        .transform((v) => (v ? v.trim().toLowerCase() : null)),
+    }),
+    /** DELIVERY sends a parcel to the address; PICKUP is handed over in person. */
+    fulfilment: z.enum(['DELIVERY', 'PICKUP']),
+    address: z
+      .object({
+        addressLine1: z.string().trim().min(1).max(200),
+        addressLine2: z.string().trim().max(200).nullable().optional(),
+        city: z.string().trim().min(1).max(80),
+        district: z.string().trim().min(1).max(80),
+        postalCode: z.string().trim().max(20).nullable().optional(),
+      })
+      .nullable()
+      .optional(),
+    items: z.array(manualOrderLineSchema).min(1).max(50),
+    discountAmount: z.number().min(0).max(10_000_000).default(0),
+    shippingAmount: z.number().min(0).max(100_000).default(0),
+    paymentMethod: z.enum(MANUAL_PAYMENT_METHODS),
+    paid: z.boolean(),
+    status: z.enum(['PENDING', 'PENDING_PAYMENT', 'PROCESSING', 'SHIPPED', 'DELIVERED']),
+    /** When the customer actually ordered, if it is being entered later. */
+    placedAt: z.iso.datetime({ offset: true }).nullable().optional(),
+    notes: z.string().trim().max(1000).nullable().optional(),
+    sendConfirmation: z.boolean().default(false),
+  })
+  .superRefine((v, ctx) => {
+    if (v.fulfilment === 'DELIVERY' && !v.address) {
+      ctx.addIssue({ code: 'custom', path: ['address'], message: 'Delivery address is required' });
+    }
+    if (v.paid && v.status === 'PENDING_PAYMENT') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['status'],
+        message: 'A paid order cannot be waiting for payment',
+      });
+    }
+    if (v.sendConfirmation && !v.customer.email) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['sendConfirmation'],
+        message: 'Add an email to send a confirmation',
+      });
+    }
+  });
+export type ManualOrderInput = z.infer<typeof manualOrderSchema>;

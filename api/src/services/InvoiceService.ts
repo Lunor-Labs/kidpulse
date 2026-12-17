@@ -1,5 +1,6 @@
 import PDFDocument from 'pdfkit';
 import type { Response } from 'express';
+import { isNoEmailAddress } from '../lib/noEmail';
 
 interface InvoiceOrder {
   orderNumber: string;
@@ -107,7 +108,7 @@ export class InvoiceService {
     );
     doc.text(order.shipCountry, { width: 260 });
     doc.text(order.shipPhone, { width: 260 });
-    doc.text(order.shipEmail, { width: 260 });
+    if (!isNoEmailAddress(order.shipEmail)) doc.text(order.shipEmail, { width: 260 });
     const billToBottom = doc.y;
 
     doc

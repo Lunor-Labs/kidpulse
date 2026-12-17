@@ -1,6 +1,7 @@
 import nodemailer, { type Transporter } from 'nodemailer';
 import { env } from '../config/env';
 import { logger } from '../lib/logger';
+import { isNoEmailAddress } from '../lib/noEmail';
 
 export interface OrderEmailContext {
   orderNumber: string;
@@ -155,6 +156,10 @@ export class EmailService {
   private readonly from = env.EMAIL_FROM;
 
   private async send(to: string, subject: string, html: string): Promise<void> {
+    if (isNoEmailAddress(to)) {
+      logger.info({ subject }, 'Email skipped: customer has no email address');
+      return;
+    }
     const smtp = getSmtpTransport();
     if (smtp) {
       try {

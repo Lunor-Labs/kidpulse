@@ -7,6 +7,7 @@ import { AccountCard } from '@/components/features/account/AccountCard';
 import { adminApi } from '@/lib/adminApi';
 import { useAuthStore } from '@/stores/authStore';
 import type { AdminCustomerDetail } from '@/types/admin';
+import { displayEmail } from '@/lib/noEmail';
 
 const STATUS_LABEL: Record<string, string> = {
   PENDING_PAYMENT: 'Pending payment',
@@ -139,8 +140,8 @@ export function CustomerDetailClient({ id }: { id: string }) {
   return (
     <div className="flex flex-col gap-4">
       <AccountCard
-        title={row.fullName ?? row.email}
-        subtitle={row.email}
+        title={row.fullName ?? displayEmail(row.email)}
+        subtitle={displayEmail(row.email)}
         actions={
           <Link
             href="/admin/customers"

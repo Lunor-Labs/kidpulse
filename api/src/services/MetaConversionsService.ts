@@ -172,6 +172,11 @@ export class MetaConversionsService {
         logger.warn({ orderId }, 'Meta Purchase not sent: order not found');
         return;
       }
+      // Orders staff type in from WhatsApp, phone etc. never came through the site's ads.
+      if (order.channel !== 'WEBSITE') {
+        logger.info({ orderNumber: order.orderNumber }, 'Meta Purchase not sent: not a website order');
+        return;
+      }
       if (await this.isTestEmail(order.shipEmail)) {
         logger.info({ orderNumber: order.orderNumber }, 'Meta Purchase not sent: test order');
         return;

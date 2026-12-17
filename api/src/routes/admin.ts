@@ -35,6 +35,7 @@ import {
   quantityDiscountUpsertSchema,
   reviewModerationSchema,
   spendThresholdUpsertSchema,
+  manualOrderSchema,
   staffCreateSchema,
   staffUpdateSchema,
 } from '../types/adminSchemas';
@@ -104,6 +105,8 @@ adminRouter.put('/products/:id', validateBody(productUpsertSchema), products.upd
 adminRouter.delete('/products/:id', products.remove);
 
 adminRouter.get('/orders', orders.list);
+adminRouter.post('/orders', validateBody(manualOrderSchema), orders.create);
+adminRouter.get('/orders/customer-lookup', orders.customerLookup);
 adminRouter.get('/orders/:orderNumber', orders.get);
 adminRouter.get('/orders/:orderNumber/tracking', orders.tracking);
 adminRouter.get('/orders/:orderNumber/invoice.pdf', orders.invoice);

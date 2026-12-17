@@ -224,6 +224,9 @@ model Order {
   paymentMethod    String
   paymentStatus    String              @default("UNPAID")
   paymentAttempts  Int                 @default(0)
+  /// Where the order came from: WEBSITE (checkout), or a channel staff typed it in from:
+  /// WHATSAPP, FACEBOOK, INSTAGRAM, PHONE, IN_PERSON, OTHER.
+  channel          String              @default("WEBSITE")
   /// Browser details for Meta's Conversions API (ip, userAgent, fbp, fbc), kept so a
   /// Purchase reported later, when PayHere confirms payment, can still be matched.
   metaContext      Json?
@@ -259,6 +262,7 @@ model Order {
   @@index([userId])
   @@index([status])
   @@index([createdAt])
+  @@index([channel])
   @@map("orders")
 }
 

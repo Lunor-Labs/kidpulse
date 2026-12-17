@@ -11,6 +11,7 @@ import type { CheckoutResultDto, OrderDto } from '../types/dto';
 import { PromotionsService } from './PromotionsService';
 import { EmailService } from './EmailService';
 import { type MetaBrowserContext, metaConversions } from './MetaConversionsService';
+import { takeOrderStock } from './OrderStockService';
 import { ProfileService } from './ProfileService';
 
 type FullOrderRow = NonNullable<Awaited<ReturnType<OrderService['findOrderWithItems']>>>;
@@ -153,44 +154,7 @@ export class OrderService {
           include: { items: { include: { product: { select: { slug: true } } } } },
         });
 
-        // Standard variant / product stock decrement
-        const productsWithVariantLines = new Set<string>();
-        for (const item of priced.items) {
-          if (item.variantId) {
-            await tx.productVariant.update({
-              where: { id: item.variantId },
-              data: { stockQuantity: { decrement: item.quantity } },
-            });
-            productsWithVariantLines.add(item.productId);
-          } else if (!item.stageSelections?.length) {
-            await tx.product.update({
-              where: { id: item.productId },
-              data: { stockQuantity: { decrement: item.quantity } },
-            });
-          }
-        }
-
-        // Sync product-level stock for variant-based items
-        for (const productId of productsWithVariantLines) {
-          const agg = await tx.productVariant.aggregate({
-            where: { productId, deletedAt: null, isActive: true },
-            _sum: { stockQuantity: true },
-          });
-          await tx.product.update({
-            where: { id: productId },
-            data: { stockQuantity: agg._sum.stockQuantity ?? 0 },
-          });
-        }
-
-        // Multi-stage stock decrement: per character, per-pack count × packs
-        for (const item of priced.items) {
-          for (const taken of item.stageStockTaken ?? []) {
-            await tx.variantStageOption.update({
-              where: { id: taken.optionId },
-              data: { stockQuantity: { decrement: taken.quantity } },
-            });
-          }
-        }
+        await takeOrderStock(tx, priced.items);
 
         return order;
       });
@@ -242,6 +206,13 @@ export class OrderService {
     return this.toDto(row);
   }
 
+  /** Order confirmation (and bank details for bank transfers) for an order staff added by hand. */
+  async sendConfirmationFor(orderNumber: string): Promise<void> {
+    const row = await this.findOrderWithItems({ orderNumber });
+    if (!row) return;
+    await this.sendPostCheckoutEmails(this.toDto(row as FullOrderRow), false);
+  }
+
   private findOrderWithItems(where: { userId?: string; orderNumber: string }) {
     return prisma.order.findFirst({
       where,
@@ -249,7 +220,8 @@ export class OrderService {
     });
   }
 
-  private async priceItems(items: CheckoutInput['items']) {
+  /** Catalogue prices and stock checks for order lines; also used for orders staff add by hand. */
+  async priceItems(items: CheckoutInput['items']) {
     if (items.length === 0) throw new AppError('Cart is empty', 400);
     const products = await prisma.product.findMany({
       where: { id: { in: items.map((i) => i.productId) }, deletedAt: null, isActive: true },
@@ -484,7 +456,8 @@ export class OrderService {
     return { userId: newProfile.id, created: true, emailSent: false };
   }
 
-  private async sendLowStockAlerts(
+  /** Emails the shop when a line takes a product to or below its low-stock level. */
+  async sendLowStockAlerts(
     items: Array<{
       name: string;
       sku: string;

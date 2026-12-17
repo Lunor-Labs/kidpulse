@@ -5,9 +5,15 @@ import { useEffect, useState } from 'react';
 import { AccountCard } from '@/components/features/account/AccountCard';
 import { Pagination } from '@/components/features/admin/Pagination';
 import { adminApi } from '@/lib/adminApi';
-import { ORDER_STATUS_LABEL, ORDER_STATUS_TONE, PAYMENT_METHOD_LABEL } from '@/lib/orderStatus';
+import {
+  ORDER_CHANNEL_LABEL,
+  ORDER_STATUS_LABEL,
+  ORDER_STATUS_TONE,
+  PAYMENT_METHOD_LABEL,
+} from '@/lib/orderStatus';
 import { useAuthStore } from '@/stores/authStore';
 import type { AdminOrderPage } from '@/types/admin';
+import { displayEmail } from '@/lib/noEmail';
 
 const STATUS_TABS: Array<{ value: string; label: string }> = [
   { value: 'ALL', label: 'All' },
@@ -29,6 +35,8 @@ interface OrdersListClientProps {
   initialStatus: string;
   initialPaymentMethod: string | null;
   initialNeedsTracking: boolean;
+  /** WEBSITE, WHATSAPP, ...; empty for every channel. */
+  initialChannel: string;
 }
 
 function money(v: number, currency: string) {
@@ -44,6 +52,7 @@ export function OrdersListClient({
   initialStatus,
   initialPaymentMethod,
   initialNeedsTracking,
+  initialChannel,
 }: OrdersListClientProps) {
   const token = useAuthStore((s) => s.accessToken);
   const hydrated = useAuthStore((s) => s.hydrated);
@@ -51,6 +60,7 @@ export function OrdersListClient({
   // Extra filters arrive from dashboard links; shown as a removable chip.
   const [paymentMethod, setPaymentMethod] = useState<string | null>(initialPaymentMethod);
   const [needsTracking, setNeedsTracking] = useState(initialNeedsTracking);
+  const [channel, setChannel] = useState(initialChannel);
   const [q, setQ] = useState('');
   const [debouncedQ, setDebouncedQ] = useState('');
   const [page, setPage] = useState(1);
@@ -75,6 +85,7 @@ export function OrdersListClient({
         {
           status,
           paymentMethod: paymentMethod ?? undefined,
+          channel: channel || undefined,
           needsTracking,
           q: debouncedQ || undefined,
           page,
@@ -99,10 +110,10 @@ export function OrdersListClient({
     return () => {
       ignore = true;
     };
-  }, [status, paymentMethod, needsTracking, debouncedQ, page, pageSize, token, hydrated]);
+  }, [status, paymentMethod, needsTracking, channel, debouncedQ, page, pageSize, token, hydrated]);
 
   // A new filter or search starts again from page 1.
-  const filterKey = `${status}|${paymentMethod}|${needsTracking}|${debouncedQ}`;
+  const filterKey = `${status}|${paymentMethod}|${needsTracking}|${channel}|${debouncedQ}`;
   const [lastFilterKey, setLastFilterKey] = useState(filterKey);
   if (filterKey !== lastFilterKey) {
     setLastFilterKey(filterKey);
@@ -119,6 +130,14 @@ export function OrdersListClient({
     <AccountCard
       title="Orders"
       subtitle="View orders, change status, edit shipping, and confirm bank transfer payments."
+      actions={
+        <Link
+          href="/admin/orders/new"
+          className="rounded-full bg-brand-indigo px-4 py-2 text-[0.86rem] font-semibold text-white hover:bg-brand-indigo-deep"
+        >
+          + New order
+        </Link>
+      }
     >
       <div className="mb-4 flex flex-wrap gap-2">
         {STATUS_TABS.map((tab) => (
@@ -165,7 +184,20 @@ export function OrdersListClient({
         </div>
       )}
 
-      <div className="mb-4">
+      <div className="mb-4 flex flex-wrap gap-2">
+        <select
+          value={channel}
+          onChange={(e) => setChannel(e.target.value)}
+          aria-label="Where the order came from"
+          className="rounded-[10px] border border-brand-line bg-white px-3 py-2 text-[0.88rem] font-semibold text-brand-ink outline-none focus:border-brand-indigo"
+        >
+          <option value="">All channels</option>
+          {Object.entries(ORDER_CHANNEL_LABEL).map(([value, text]) => (
+            <option key={value} value={value}>
+              {text}
+            </option>
+          ))}
+        </select>
         <input
           type="search"
           placeholder="Search order #, name, email or phone…"
@@ -202,17 +234,26 @@ export function OrdersListClient({
               {rows.map((row) => (
                 <tr key={row.id} className="border-t border-brand-line">
                   <td className="px-3 py-2">
-                    <div className="font-semibold text-brand-ink">{row.orderNumber}</div>
+                    <div className="font-semibold text-brand-ink">
+                      {row.orderNumber}
+                      {row.channel !== 'WEBSITE' && (
+                        <span className="ml-1.5 rounded-full bg-brand-sky/15 px-1.5 py-[1px] text-[0.66rem] font-bold text-brand-sky-deep">
+                          {ORDER_CHANNEL_LABEL[row.channel] ?? row.channel}
+                        </span>
+                      )}
+                    </div>
                     <div className="text-[0.72rem] text-brand-ink-soft">
                       {row.itemCount} {row.itemCount === 1 ? 'item' : 'items'}
                     </div>
                   </td>
                   <td className="px-3 py-2">
                     <div className="text-brand-ink">{row.customerName}</div>
-                    <div className="text-[0.72rem] text-brand-ink-soft">{row.customerEmail}</div>
+                    <div className="text-[0.72rem] text-brand-ink-soft">{displayEmail(row.customerEmail)}</div>
                   </td>
                   <td className="px-3 py-2">
-                    <div className="text-brand-ink">{row.paymentMethod}</div>
+                    <div className="text-brand-ink">
+                      {PAYMENT_METHOD_LABEL[row.paymentMethod] ?? row.paymentMethod}
+                    </div>
                     <div className="text-[0.72rem] text-brand-ink-soft">{row.paymentStatus}</div>
                   </td>
                   <td className="px-3 py-2">
