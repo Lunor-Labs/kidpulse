@@ -9,14 +9,18 @@ import type {
   AdminCoupon,
   AdminCustomerDetail,
   AdminCustomerListPage,
+  AdminDashboardInsights,
   AdminDashboardOverview,
   AdminDashboardStats,
   AdminHomeBanner,
   AdminOrderDetail,
+  AdminOrderPage,
   AdminOrderListItem,
   AdminOrderShippingUpdate,
   AdminProduct,
   AdminProductBanner,
+  AdminProductBreakdown,
+  AdminProductBreakdownQuery,
   AdminQuantityDiscount,
   AdminSettings,
   AdminSettingsFormValues,
@@ -28,6 +32,7 @@ import type {
   CouponFormValues,
   CustomerActivityReport,
   HomeBannerFormValues,
+  InsightsRangeKey,
   ImageUploadResult,
   ProductBannerFormValues,
   ProductFormValues,
@@ -53,7 +58,7 @@ function buildRangeQs(filters: Record<string, string | number | undefined>): str
 export async function downloadCsv(
   path: string,
   filename: string,
-  token: string | null
+  token: string | null,
 ): Promise<void> {
   const res = await fetch(`${BROWSER_API_URL}${path}`, {
     headers: token ? { Authorization: `Bearer ${token}` } : undefined,
@@ -77,6 +82,26 @@ export const adminApi = {
     apiClient.get<AdminDashboardStats>('/api/v1/admin/dashboard', token),
   dashboardOverview: (token: string | null) =>
     apiClient.get<AdminDashboardOverview>('/api/v1/admin/dashboard/overview', token),
+  dashboardInsights: (range: InsightsRangeKey, token: string | null) =>
+    apiClient.get<AdminDashboardInsights>(
+      `/api/v1/admin/dashboard/insights${buildRangeQs({ range })}`,
+      token,
+    ),
+  dashboardProducts: (query: AdminProductBreakdownQuery, token: string | null) =>
+    apiClient.get<AdminProductBreakdown>(
+      `/api/v1/admin/dashboard/products${buildRangeQs({ ...query })}`,
+      token,
+    ),
+  /** The whole product breakdown, same filters and sort, as a CSV download. */
+  dashboardProductsCsv: (
+    query: Omit<AdminProductBreakdownQuery, 'page' | 'pageSize'>,
+    token: string | null,
+  ) =>
+    downloadCsv(
+      `/api/v1/admin/dashboard/products.csv${buildRangeQs({ ...query })}`,
+      `kidpulse-products-${query.range}.csv`,
+      token,
+    ),
 
   listCategories: (token: string | null) =>
     apiClient.get<AdminCategory[]>('/api/v1/admin/categories', token),
@@ -122,6 +147,29 @@ export const adminApi = {
   deleteProductBanner: (id: string, token: string | null) =>
     apiClient.delete<void>(`/api/v1/admin/product-banners/${id}`, token),
 
+  /** One page of orders plus per-status counts for the tabs. */
+  listOrdersPage: (
+    filters: {
+      status?: string;
+      paymentMethod?: string;
+      needsTracking?: boolean;
+      q?: string;
+      page: number;
+      pageSize: number;
+    },
+    token: string | null,
+  ) =>
+    apiClient.get<AdminOrderPage>(
+      `/api/v1/admin/orders${buildRangeQs({
+        status: filters.status && filters.status !== 'ALL' ? filters.status : undefined,
+        paymentMethod: filters.paymentMethod,
+        needsTracking: filters.needsTracking ? 1 : undefined,
+        q: filters.q,
+        page: filters.page,
+        pageSize: filters.pageSize,
+      })}`,
+      token,
+    ),
   listOrders: (
     filters: {
       status?: string;
@@ -130,7 +178,7 @@ export const adminApi = {
       q?: string;
       limit?: number;
     },
-    token: string | null
+    token: string | null,
   ) => {
     const params = new URLSearchParams();
     if (filters.status && filters.status !== 'ALL') params.set('status', filters.status);
@@ -139,10 +187,7 @@ export const adminApi = {
     if (filters.q) params.set('q', filters.q);
     if (filters.limit) params.set('limit', String(filters.limit));
     const qs = params.toString();
-    return apiClient.get<AdminOrderListItem[]>(
-      `/api/v1/admin/orders${qs ? `?${qs}` : ''}`,
-      token
-    );
+    return apiClient.get<AdminOrderListItem[]>(`/api/v1/admin/orders${qs ? `?${qs}` : ''}`, token);
   },
   getOrder: (orderNumber: string, token: string | null) =>
     apiClient.get<AdminOrderDetail>(`/api/v1/admin/orders/${orderNumber}`, token),
@@ -151,26 +196,22 @@ export const adminApi = {
   updateOrderStatus: (
     id: string,
     body: { status: string; note?: string | null },
-    token: string | null
+    token: string | null,
   ) => apiClient.put<AdminOrderDetail>(`/api/v1/admin/orders/${id}/status`, body, token),
   updateOrderShipping: (id: string, body: AdminOrderShippingUpdate, token: string | null) =>
     apiClient.put<AdminOrderDetail>(`/api/v1/admin/orders/${id}/shipping`, body, token),
   updateOrderTracking: (
     id: string,
     body: { trackingNumber: string | null },
-    token: string | null
+    token: string | null,
   ) => apiClient.put<AdminOrderDetail>(`/api/v1/admin/orders/${id}/tracking`, body, token),
   confirmBankPayment: (id: string, token: string | null) =>
-    apiClient.post<AdminOrderDetail>(
-      `/api/v1/admin/orders/${id}/payments/bank-confirm`,
-      {},
-      token
-    ),
+    apiClient.post<AdminOrderDetail>(`/api/v1/admin/orders/${id}/payments/bank-confirm`, {}, token),
   cancelBankPayment: (id: string, body: { note?: string | null }, token: string | null) =>
     apiClient.post<AdminOrderDetail>(
       `/api/v1/admin/orders/${id}/payments/bank-cancel`,
       body,
-      token
+      token,
     ),
 
   listCoupons: (token: string | null) =>
@@ -197,16 +238,8 @@ export const adminApi = {
     apiClient.get<AdminQuantityDiscount[]>('/api/v1/admin/discounts/quantity', token),
   createQuantityDiscount: (body: QuantityDiscountFormValues, token: string | null) =>
     apiClient.post<AdminQuantityDiscount>('/api/v1/admin/discounts/quantity', body, token),
-  updateQuantityDiscount: (
-    id: string,
-    body: QuantityDiscountFormValues,
-    token: string | null
-  ) =>
-    apiClient.put<AdminQuantityDiscount>(
-      `/api/v1/admin/discounts/quantity/${id}`,
-      body,
-      token
-    ),
+  updateQuantityDiscount: (id: string, body: QuantityDiscountFormValues, token: string | null) =>
+    apiClient.put<AdminQuantityDiscount>(`/api/v1/admin/discounts/quantity/${id}`, body, token),
   deleteQuantityDiscount: (id: string, token: string | null) =>
     apiClient.delete<void>(`/api/v1/admin/discounts/quantity/${id}`, token),
 
@@ -221,7 +254,7 @@ export const adminApi = {
 
   listCustomers: (
     filters: { q?: string; limit?: number; offset?: number },
-    token: string | null
+    token: string | null,
   ) => {
     const params = new URLSearchParams();
     if (filters.q) params.set('q', filters.q);
@@ -230,7 +263,7 @@ export const adminApi = {
     const qs = params.toString();
     return apiClient.get<AdminCustomerListPage>(
       `/api/v1/admin/customers${qs ? `?${qs}` : ''}`,
-      token
+      token,
     );
   },
   getCustomer: (id: string, token: string | null) =>
@@ -241,14 +274,11 @@ export const adminApi = {
     apiClient.patch<{ id: string; isApproved: boolean }>(
       `/api/v1/admin/reviews/${reviewId}`,
       { isApproved },
-      token
+      token,
     ),
 
   getSalesReport: (filters: { from?: string; to?: string }, token: string | null) =>
-    apiClient.get<SalesReport>(
-      `/api/v1/admin/analytics/sales${buildRangeQs(filters)}`,
-      token
-    ),
+    apiClient.get<SalesReport>(`/api/v1/admin/analytics/sales${buildRangeQs(filters)}`, token),
   getBestSellers: (
     filters: {
       from?: string;
@@ -257,16 +287,16 @@ export const adminApi = {
       sort?: 'units' | 'revenue';
       limit?: number;
     },
-    token: string | null
+    token: string | null,
   ) =>
     apiClient.get<BestSellersReport>(
       `/api/v1/admin/analytics/bestsellers${buildRangeQs(filters)}`,
-      token
+      token,
     ),
   getCustomerActivity: (filters: { from?: string; to?: string }, token: string | null) =>
     apiClient.get<CustomerActivityReport>(
       `/api/v1/admin/analytics/customers${buildRangeQs(filters)}`,
-      token
+      token,
     ),
 
   getSettings: (token: string | null) =>
@@ -274,8 +304,7 @@ export const adminApi = {
   updateSettings: (body: AdminSettingsFormValues, token: string | null) =>
     apiClient.put<AdminSettings>('/api/v1/admin/settings', body, token),
 
-  listStaff: (token: string | null) =>
-    apiClient.get<AdminStaffRow[]>('/api/v1/admin/staff', token),
+  listStaff: (token: string | null) => apiClient.get<AdminStaffRow[]>('/api/v1/admin/staff', token),
   createStaff: (body: StaffCreateValues, token: string | null) =>
     apiClient.post<AdminStaffRow>('/api/v1/admin/staff', body, token),
   updateStaff: (id: string, body: StaffUpdateValues, token: string | null) =>
@@ -285,7 +314,7 @@ export const adminApi = {
 
   listActionLog: (
     filters: { limit?: number; offset?: number; entity?: string; actorId?: string },
-    token: string | null
+    token: string | null,
   ) => {
     const params = new URLSearchParams();
     if (filters.limit) params.set('limit', String(filters.limit));
@@ -295,21 +324,21 @@ export const adminApi = {
     const qs = params.toString();
     return apiClient.get<AdminActionLogPage>(
       `/api/v1/admin/action-log${qs ? `?${qs}` : ''}`,
-      token
+      token,
     );
   },
 
   listNewsletterSubscribers: (token: string | null) =>
     apiClient.get<{ data: { id: string; email: string; subscribedAt: string }[]; total: number }>(
       '/api/v1/admin/newsletter/subscribers',
-      token
+      token,
     ),
 
   sendNewsletter: (token: string | null, data: { subject: string; body: string }) =>
     apiClient.post<{ ok: boolean; sent: number; failed: number }>(
       '/api/v1/admin/newsletter/send',
       data,
-      token
+      token,
     ),
 
   uploadImage: (
@@ -319,7 +348,7 @@ export const adminApi = {
       dataBase64: string;
       folder: 'products' | 'categories' | 'banners' | 'product-banners';
     },
-    token: string | null
+    token: string | null,
   ) => apiClient.post<ImageUploadResult>('/api/v1/admin/uploads/image', body, token),
 };
 

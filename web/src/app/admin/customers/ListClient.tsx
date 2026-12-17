@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { AccountCard } from '@/components/features/account/AccountCard';
+import { Pagination } from '@/components/features/admin/Pagination';
 import { adminApi } from '@/lib/adminApi';
 import { useAuthStore } from '@/stores/authStore';
 import type { AdminCustomerListPage } from '@/types/admin';
@@ -48,10 +49,7 @@ export function CustomersListClient() {
     setPage(null);
     setError(null);
     adminApi
-      .listCustomers(
-        { q: debouncedQ || undefined, limit: PAGE_SIZE, offset },
-        token
-      )
+      .listCustomers({ q: debouncedQ || undefined, limit: PAGE_SIZE, offset }, token)
       .then((data) => {
         if (!ignore) setPage(data);
       })
@@ -65,10 +63,6 @@ export function CustomersListClient() {
 
   const rows = page?.data ?? [];
   const total = page?.total ?? 0;
-  const from = total === 0 ? 0 : offset + 1;
-  const to = Math.min(offset + PAGE_SIZE, total);
-  const hasPrev = offset > 0;
-  const hasNext = offset + PAGE_SIZE < total;
 
   return (
     <AccountCard
@@ -90,9 +84,7 @@ export function CustomersListClient() {
           {error}
         </p>
       )}
-      {!page && !error && (
-        <p className="text-[0.9rem] text-brand-ink-soft">Loading customers…</p>
-      )}
+      {!page && !error && <p className="text-[0.9rem] text-brand-ink-soft">Loading customers…</p>}
       {page && rows.length === 0 && (
         <p className="text-[0.9rem] text-brand-ink-soft">No customers match.</p>
       )}
@@ -135,9 +127,7 @@ export function CustomersListClient() {
                     </td>
                     <td className="px-3 py-2 text-brand-ink-soft">{row.wishlistCount}</td>
                     <td className="px-3 py-2 text-brand-ink-soft">{row.reviewCount}</td>
-                    <td className="px-3 py-2 text-brand-ink-soft">
-                      {shortDate(row.lastOrderAt)}
-                    </td>
+                    <td className="px-3 py-2 text-brand-ink-soft">{shortDate(row.lastOrderAt)}</td>
                     <td className="px-3 py-2 text-right">
                       <Link
                         href={`/admin/customers/${row.id}`}
@@ -152,29 +142,14 @@ export function CustomersListClient() {
             </table>
           </div>
 
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-[0.82rem] text-brand-ink-soft">
-            <div>
-              Showing {from}–{to} of {total}
-            </div>
-            <div className="flex gap-2">
-              <button
-                type="button"
-                disabled={!hasPrev}
-                onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}
-                className="rounded-full border border-brand-line px-3 py-1 text-[0.78rem] font-semibold text-brand-ink hover:bg-brand-cream disabled:opacity-50"
-              >
-                Previous
-              </button>
-              <button
-                type="button"
-                disabled={!hasNext}
-                onClick={() => setOffset(offset + PAGE_SIZE)}
-                className="rounded-full border border-brand-line px-3 py-1 text-[0.78rem] font-semibold text-brand-ink hover:bg-brand-cream disabled:opacity-50"
-              >
-                Next
-              </button>
-            </div>
-          </div>
+          <Pagination
+            className="mt-4"
+            page={Math.floor(offset / PAGE_SIZE) + 1}
+            pageSize={PAGE_SIZE}
+            total={total}
+            noun="customers"
+            onPageChange={(p) => setOffset((p - 1) * PAGE_SIZE)}
+          />
         </>
       )}
     </AccountCard>

@@ -676,3 +676,79 @@ export interface AdminDashboardOverview {
   recentOrders: AdminOrderListItem[];
   generatedAt: string;
 }
+
+export type InsightsRangeKey = '7d' | '30d' | '90d' | '12m' | 'all';
+
+export interface AdminKpiFigures {
+  revenue: number;
+  orders: number;
+  averageOrderValue: number;
+  itemsSold: number;
+  newCustomers: number;
+}
+
+export interface AdminDashboardInsights {
+  range: { key: InsightsRangeKey; from: string; to: string; bucket: 'day' | 'week' | 'month' };
+  kpis: AdminKpiFigures & { previous: AdminKpiFigures | null };
+  allTime: {
+    /** Every order ever placed, whatever its status. */
+    orders: number;
+    /** Excludes cancelled and failed orders. */
+    revenue: number;
+    averageOrderValue: number;
+    customers: number;
+    firstOrderAt: string | null;
+  };
+  statusCounts: Array<{ status: string; count: number }>;
+  series: Array<{ date: string; revenue: number; orders: number }>;
+  payments: Array<{ method: string; orders: number; revenue: number }>;
+  categories: Array<{ categoryId: string; name: string; revenue: number; units: number }>;
+  generatedAt: string;
+}
+
+export type ProductBreakdownSort = 'revenue' | 'units' | 'orders' | 'stock' | 'name';
+
+export interface AdminProductBreakdownRow {
+  productId: string;
+  name: string;
+  slug: string;
+  categoryId: string;
+  categoryName: string;
+  imageUrl: string | null;
+  isActive: boolean;
+  stock: number;
+  lowStockAlert: number;
+  units: number;
+  revenue: number;
+  orders: number;
+  cardOrders: number;
+  share: number;
+}
+
+export interface AdminProductBreakdownQuery {
+  range: InsightsRangeKey;
+  page: number;
+  pageSize: number;
+  sort?: ProductBreakdownSort;
+  dir?: 'asc' | 'desc';
+  q?: string;
+  categoryId?: string;
+}
+
+export interface AdminProductBreakdown {
+  range: { key: InsightsRangeKey; from: string; to: string };
+  items: AdminProductBreakdownRow[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totals: { units: number; revenue: number };
+}
+
+export interface AdminOrderPage {
+  items: AdminOrderListItem[];
+  total: number;
+  page: number;
+  pageSize: number;
+  /** Orders per status for the same search and filters; ALL is the sum. */
+  statusCounts: Record<string, number>;
+}
