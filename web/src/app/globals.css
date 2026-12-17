@@ -47,3 +47,12 @@ body {
 .animate-floaty-delayed  { animation: floaty 4s ease-in-out 1.2s infinite; }
 .animate-pulse-dot       { animation: pulse-dot 1.6s ease-in-out infinite; }
 .animate-hero-fade       { animation: hero-fade 0.5s ease-out; }
+
+/* WhatsApp button: a soft ring that pulses a few times, then stops. */
+@keyframes wa-ring {
+  0%   { transform: scale(1); opacity: 0.45; }
+  100% { transform: scale(1.7); opacity: 0; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .animate-wa-ring { animation: wa-ring 2s ease-out 1.5s 3 both; }
+}

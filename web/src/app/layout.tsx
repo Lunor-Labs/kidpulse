@@ -5,6 +5,7 @@ import { Toaster } from 'sonner';
 import { AnnouncementBar } from '@/components/features/layout/AnnouncementBar';
 import { SiteHeader } from '@/components/features/layout/SiteHeader';
 import { SiteFooter } from '@/components/features/layout/SiteFooter';
+import { WhatsAppButton } from '@/components/features/layout/WhatsAppButton';
 import { AuthProvider } from '@/components/providers/AuthProvider';
 import './globals.css';
 
@@ -55,6 +56,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <SiteHeader />
           <main className="flex-1">{children}</main>
           <SiteFooter />
+          <WhatsAppButton />
           <Toaster position="bottom-center" richColors />
         </AuthProvider>
 
