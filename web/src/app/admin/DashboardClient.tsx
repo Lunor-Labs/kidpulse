@@ -14,7 +14,7 @@ import { ProductBreakdown } from '@/components/features/admin/dashboard/ProductB
 import { RecentOrders } from '@/components/features/admin/dashboard/RecentOrders';
 import { percentChange } from '@/components/features/admin/dashboard/SalesSummary';
 import { adminApi } from '@/lib/adminApi';
-import { ORDER_STATUS_LABEL, PAYMENT_METHOD_LABEL } from '@/lib/orderStatus';
+import { ORDER_CHANNEL_LABEL, ORDER_STATUS_LABEL, PAYMENT_METHOD_LABEL } from '@/lib/orderStatus';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/stores/authStore';
 import type {
@@ -492,10 +492,10 @@ export function AdminDashboardClient() {
         </Panel>
       </div>
 
-      {/* Payments + categories */}
+      {/* Payments, channels, categories */}
       <div
         className={cn(
-          'grid gap-6 transition-opacity lg:grid-cols-2',
+          'grid gap-6 transition-opacity md:grid-cols-2 xl:grid-cols-3',
           !fresh && insights && 'opacity-60',
         )}
       >
@@ -511,6 +511,23 @@ export function AdminDashboardClient() {
                 sub: `${p.orders} ${p.orders === 1 ? 'order' : 'orders'} · ${
                   paymentRevenue ? Math.round((p.revenue / paymentRevenue) * 100) : 0
                 }%`,
+              }))}
+            />
+          ) : (
+            <Skeleton className="h-[180px]" />
+          )}
+        </Panel>
+        <Panel title="Sales channels" subtitle={`${r.label}. Website, and orders added by staff.`}>
+          {insights ? (
+            <BarList
+              emptyText="No sales in this period"
+              rows={(insights.channels ?? []).map((c) => ({
+                key: c.channel,
+                label: ORDER_CHANNEL_LABEL[c.channel] ?? c.channel,
+                value: c.revenue,
+                valueLabel: lkr(c.revenue),
+                sub: `${c.orders} ${c.orders === 1 ? 'order' : 'orders'}`,
+                href: `/admin/orders?channel=${c.channel}`,
               }))}
             />
           ) : (

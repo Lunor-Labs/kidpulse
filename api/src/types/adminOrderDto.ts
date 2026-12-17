@@ -3,6 +3,8 @@ import type { GiftCard } from '../lib/giftCard';
 export interface AdminOrderListItemDto {
   id: string;
   orderNumber: string;
+  /** WEBSITE, or the channel staff added it from (WHATSAPP, PHONE, ...). */
+  channel: string;
   status: string;
   paymentMethod: string;
   paymentStatus: string;
@@ -66,6 +68,7 @@ export interface AdminOrderShippingDto {
 export interface AdminOrderDetailDto {
   id: string;
   orderNumber: string;
+  channel: string;
   status: string;
   statusLabel: string;
   paymentMethod: string;

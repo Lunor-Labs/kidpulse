@@ -15,6 +15,8 @@ import type {
   AdminHomeBanner,
   AdminOrderDetail,
   AdminOrderPage,
+  CustomerLookup,
+  ManualOrderInput,
   AdminOrderListItem,
   AdminOrderShippingUpdate,
   AdminProduct,
@@ -147,10 +149,20 @@ export const adminApi = {
   deleteProductBanner: (id: string, token: string | null) =>
     apiClient.delete<void>(`/api/v1/admin/product-banners/${id}`, token),
 
+  /** An order staff add by hand from WhatsApp, Facebook, a phone call or the shop. */
+  createOrder: (body: ManualOrderInput, token: string | null) =>
+    apiClient.post<{ orderNumber: string; total: number }>('/api/v1/admin/orders', body, token),
+  /** Name, email and address from a customer's latest order, by phone or email. */
+  customerLookup: (q: string, token: string | null) =>
+    apiClient.get<CustomerLookup | null>(
+      `/api/v1/admin/orders/customer-lookup${buildRangeQs({ q })}`,
+      token
+    ),
   /** One page of orders plus per-status counts for the tabs. */
   listOrdersPage: (
     filters: {
       status?: string;
+      channel?: string;
       paymentMethod?: string;
       needsTracking?: boolean;
       q?: string;
@@ -162,6 +174,7 @@ export const adminApi = {
     apiClient.get<AdminOrderPage>(
       `/api/v1/admin/orders${buildRangeQs({
         status: filters.status && filters.status !== 'ALL' ? filters.status : undefined,
+        channel: filters.channel,
         paymentMethod: filters.paymentMethod,
         needsTracking: filters.needsTracking ? 1 : undefined,
         q: filters.q,

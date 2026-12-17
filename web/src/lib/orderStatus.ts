@@ -23,6 +23,19 @@ export const PAYMENT_METHOD_LABEL: Record<string, string> = {
   COD: 'Cash on delivery',
   BANK_TRANSFER: 'Bank transfer',
   PAYHERE: 'Card (PayHere)',
+  CASH: 'Cash (paid in person)',
+  CARD: 'Card (other)',
+};
+
+/** Where an order came from: the website, or the channel staff took it on. */
+export const ORDER_CHANNEL_LABEL: Record<string, string> = {
+  WEBSITE: 'Website',
+  WHATSAPP: 'WhatsApp',
+  FACEBOOK: 'Facebook',
+  INSTAGRAM: 'Instagram',
+  PHONE: 'Phone call',
+  IN_PERSON: 'In person',
+  OTHER: 'Other',
 };
 
 export function formatLKR(amount: number): string {

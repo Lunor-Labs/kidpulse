@@ -240,6 +240,8 @@ export interface AdminSettings {
 export interface AdminOrderListItem {
   id: string;
   orderNumber: string;
+  /** WEBSITE, or where staff took the order: WHATSAPP, FACEBOOK, ... */
+  channel: string;
   status: string;
   paymentMethod: string;
   paymentStatus: string;
@@ -302,6 +304,7 @@ export interface AdminOrderShipping {
 export interface AdminOrderDetail {
   id: string;
   orderNumber: string;
+  channel: string;
   status: string;
   statusLabel: string;
   paymentMethod: string;
@@ -702,6 +705,7 @@ export interface AdminDashboardInsights {
   statusCounts: Array<{ status: string; count: number }>;
   series: Array<{ date: string; revenue: number; orders: number }>;
   payments: Array<{ method: string; orders: number; revenue: number }>;
+  channels: Array<{ channel: string; orders: number; revenue: number }>;
   categories: Array<{ categoryId: string; name: string; revenue: number; units: number }>;
   generatedAt: string;
 }
@@ -751,4 +755,62 @@ export interface AdminOrderPage {
   pageSize: number;
   /** Orders per status for the same search and filters; ALL is the sum. */
   statusCounts: Record<string, number>;
+}
+
+export type ManualOrderChannel = 'WHATSAPP' | 'FACEBOOK' | 'INSTAGRAM' | 'PHONE' | 'IN_PERSON' | 'OTHER';
+export type ManualPaymentMethod = 'COD' | 'BANK_TRANSFER' | 'CASH' | 'CARD';
+
+export interface ManualOrderLine {
+  productId: string;
+  variantId?: string | null;
+  stage1OptionId?: string | null;
+  stageSelections?: Array<{ optionId: string; quantity: number }> | null;
+  quantity: number;
+  /** Leave out for the catalogue price. */
+  unitPrice?: number | null;
+  giftCard?: {
+    designId: string;
+    childName: string;
+    age: number | null;
+    partyDate: string;
+    message: string;
+  } | null;
+}
+
+export interface ManualOrderInput {
+  channel: ManualOrderChannel;
+  customer: { fullName: string; phone: string; email: string | null };
+  fulfilment: 'DELIVERY' | 'PICKUP';
+  address: {
+    addressLine1: string;
+    addressLine2: string | null;
+    city: string;
+    district: string;
+    postalCode: string | null;
+  } | null;
+  items: ManualOrderLine[];
+  discountAmount: number;
+  shippingAmount: number;
+  paymentMethod: ManualPaymentMethod;
+  paid: boolean;
+  status: 'PENDING' | 'PENDING_PAYMENT' | 'PROCESSING' | 'SHIPPED' | 'DELIVERED';
+  placedAt: string | null;
+  notes: string | null;
+  sendConfirmation: boolean;
+}
+
+export interface CustomerLookup {
+  fullName: string;
+  phone: string;
+  email: string | null;
+  address: {
+    addressLine1: string;
+    addressLine2: string | null;
+    city: string;
+    district: string;
+    postalCode: string | null;
+  } | null;
+  orderCount: number;
+  lastOrderNumber: string;
+  lastOrderAt: string;
 }

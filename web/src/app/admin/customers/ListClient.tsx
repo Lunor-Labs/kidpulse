@@ -7,6 +7,7 @@ import { Pagination } from '@/components/features/admin/Pagination';
 import { adminApi } from '@/lib/adminApi';
 import { useAuthStore } from '@/stores/authStore';
 import type { AdminCustomerListPage } from '@/types/admin';
+import { displayEmail } from '@/lib/noEmail';
 
 const PAGE_SIZE = 25;
 
@@ -116,7 +117,7 @@ export function CustomersListClient() {
                       </div>
                     </td>
                     <td className="px-3 py-2">
-                      <div className="text-brand-ink">{row.email}</div>
+                      <div className="text-brand-ink">{displayEmail(row.email)}</div>
                       {row.phone && (
                         <div className="text-[0.72rem] text-brand-ink-soft">{row.phone}</div>
                       )}

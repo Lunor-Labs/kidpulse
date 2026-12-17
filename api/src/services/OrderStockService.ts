@@ -8,6 +8,61 @@ export interface StageStockEntry {
 
 type Tx = Prisma.TransactionClient;
 
+/** One order line, as far as stock is concerned. */
+export interface StockLine {
+  productId: string;
+  variantId: string | null;
+  quantity: number;
+  stageSelections?: Array<{ optionId: string; quantity: number }> | null;
+  /** Character stock this line takes: per-pack count × packs. */
+  stageStockTaken?: StageStockEntry[] | null;
+}
+
+/**
+ * Takes a new order's items out of stock, inside the caller's transaction:
+ * the variant, the plain product, or each character of a multi-stage pack.
+ * Used by website checkout and by orders staff add by hand; returnOrderStock
+ * reverses it.
+ */
+export async function takeOrderStock(tx: Tx, lines: StockLine[]): Promise<void> {
+  const productsWithVariantLines = new Set<string>();
+  for (const line of lines) {
+    if (line.variantId) {
+      await tx.productVariant.update({
+        where: { id: line.variantId },
+        data: { stockQuantity: { decrement: line.quantity } },
+      });
+      productsWithVariantLines.add(line.productId);
+    } else if (!line.stageSelections?.length) {
+      await tx.product.update({
+        where: { id: line.productId },
+        data: { stockQuantity: { decrement: line.quantity } },
+      });
+    }
+  }
+
+  // A product with variants shows the sum of its variants' stock.
+  for (const productId of productsWithVariantLines) {
+    const agg = await tx.productVariant.aggregate({
+      where: { productId, deletedAt: null, isActive: true },
+      _sum: { stockQuantity: true },
+    });
+    await tx.product.update({
+      where: { id: productId },
+      data: { stockQuantity: agg._sum.stockQuantity ?? 0 },
+    });
+  }
+
+  for (const line of lines) {
+    for (const taken of line.stageStockTaken ?? []) {
+      await tx.variantStageOption.update({
+        where: { id: taken.optionId },
+        data: { stockQuantity: { decrement: taken.quantity } },
+      });
+    }
+  }
+}
+
 /** Statuses an order can be cancelled from without its stock coming back. */
 const SHIPPED_STATUSES = ['SHIPPED', 'DELIVERED'];
 

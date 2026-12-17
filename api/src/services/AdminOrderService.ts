@@ -64,6 +64,8 @@ export interface ListFilter {
   /** Only orders with no tracking number yet. */
   needsTracking?: boolean;
   search?: string;
+  /** WEBSITE, WHATSAPP, ...; leave out for every channel. */
+  channel?: string;
   limit?: number;
 }
 
@@ -95,6 +97,7 @@ export interface UpdateShippingInput {
 const LIST_SELECT = {
   id: true,
   orderNumber: true,
+  channel: true,
   status: true,
   paymentMethod: true,
   paymentStatus: true,
@@ -112,6 +115,7 @@ const LIST_SELECT = {
 function toListItem(r: {
   id: string;
   orderNumber: string;
+  channel: string;
   status: string;
   paymentMethod: string;
   paymentStatus: string;
@@ -128,6 +132,7 @@ function toListItem(r: {
   return {
     id: r.id,
     orderNumber: r.orderNumber,
+    channel: r.channel,
     status: r.status,
     paymentMethod: r.paymentMethod,
     paymentStatus: r.paymentStatus,
@@ -150,6 +155,7 @@ export class AdminOrderService {
   private baseWhere(filter: Omit<ListFilter, 'limit' | 'status'>): Record<string, unknown> {
     const where: Record<string, unknown> = {};
     if (filter.paymentMethod) where.paymentMethod = filter.paymentMethod;
+    if (filter.channel) where.channel = filter.channel;
     if (filter.needsTracking) where.trackingNumber = null;
     if (filter.search?.trim()) {
       const q = filter.search.trim();
@@ -454,6 +460,7 @@ export class AdminOrderService {
   private toDetailDto(row: {
     id: string;
     orderNumber: string;
+    channel: string;
     status: string;
     paymentMethod: string;
     paymentStatus: string;
@@ -530,6 +537,7 @@ export class AdminOrderService {
       orderNumber: row.orderNumber,
       status: row.status,
       statusLabel: STATUS_LABELS[row.status] ?? row.status,
+      channel: row.channel,
       paymentMethod: row.paymentMethod,
       paymentStatus: row.paymentStatus,
       paymentAttempts: row.paymentAttempts,

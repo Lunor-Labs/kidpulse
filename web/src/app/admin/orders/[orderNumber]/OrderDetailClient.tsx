@@ -10,12 +10,13 @@ import { useCourierTracking } from '@/hooks/useCourierTracking';
 import { adminApi } from '@/lib/adminApi';
 import { customerWhatsappLink } from '@/lib/contact';
 import { GIFT_CARD_DESIGNS, formatPartyDate } from '@/lib/giftCardDesigns';
-import { ORDER_STATUS_LABEL, ORDER_STATUS_TONE } from '@/lib/orderStatus';
+import { ORDER_CHANNEL_LABEL, ORDER_STATUS_LABEL, ORDER_STATUS_TONE, PAYMENT_METHOD_LABEL } from '@/lib/orderStatus';
 import { useAuthStore } from '@/stores/authStore';
 import type {
   AdminOrderDetail,
   AdminOrderShippingUpdate,
 } from '@/types/admin';
+import { displayEmail } from '@/lib/noEmail';
 
 const STATUS_LABEL = ORDER_STATUS_LABEL;
 const STATUS_TONE = ORDER_STATUS_TONE;
@@ -263,8 +264,12 @@ export function OrderDetailClient({ orderNumber }: { orderNumber: string }) {
             </div>
             <div className="mt-2 text-[0.9rem] text-brand-ink">
               <div>
+                <span className="text-brand-ink-soft">Order from: </span>
+                {ORDER_CHANNEL_LABEL[order.channel] ?? order.channel}
+              </div>
+              <div>
                 <span className="text-brand-ink-soft">Method: </span>
-                {order.paymentMethod}
+                {PAYMENT_METHOD_LABEL[order.paymentMethod] ?? order.paymentMethod}
               </div>
               <div>
                 <span className="text-brand-ink-soft">Status: </span>
@@ -531,7 +536,7 @@ function ShippingSection({
   return (
     <AccountCard
       title="Shipping"
-      subtitle={`${order.ship.email} · ${order.ship.phone}`}
+      subtitle={`${displayEmail(order.ship.email)} · ${order.ship.phone}`}
       actions={
         editable && !editing ? (
           <button

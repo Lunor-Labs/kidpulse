@@ -1,11 +1,13 @@
 import { NextFunction, Request, Response } from 'express';
 import { AppError } from '../lib/AppError';
+import { AdminManualOrderService } from '../services/AdminManualOrderService';
 import { AdminOrderService } from '../services/AdminOrderService';
 import { GiftCardPdfService } from '../services/GiftCardPdfService';
 import { InvoiceService } from '../services/InvoiceService';
 import { courierTrackingService } from '../services/CourierTrackingService';
 import type {
   BankPaymentActionInput,
+  ManualOrderInput,
   OrderShippingUpdateInput,
   OrderStatusUpdateInput,
   OrderTrackingUpdateInput,
@@ -16,7 +18,33 @@ export class AdminOrderController {
     private invoiceService = new InvoiceService(),
     private trackingService = courierTrackingService,
     private giftCardPdfService = new GiftCardPdfService(),
+    private manualOrderService = new AdminManualOrderService(),
   ) {}
+
+  /** An order staff add by hand, from WhatsApp, Facebook, a phone call or the shop. */
+  create = async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      if (!req.user) throw new AppError('Authentication required', 401);
+      const result = await this.manualOrderService.create(
+        req.user,
+        res.locals.body as ManualOrderInput,
+      );
+      res.status(201).json({ data: result });
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  /** Name, email and address from a customer's latest order, by phone or email. */
+  customerLookup = async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const q = typeof req.query.q === 'string' ? req.query.q.slice(0, 200) : '';
+      const data = await this.manualOrderService.lookupCustomer(q);
+      res.json({ data });
+    } catch (error) {
+      next(error);
+    }
+  };
 
   list = async (req: Request, res: Response, next: NextFunction) => {
     try {
@@ -25,6 +53,7 @@ export class AdminOrderController {
         typeof req.query.paymentMethod === 'string' ? req.query.paymentMethod : undefined;
       const needsTracking = req.query.needsTracking === '1';
       const search = typeof req.query.q === 'string' ? req.query.q : undefined;
+      const channel = typeof req.query.channel === 'string' ? req.query.channel : undefined;
       if (typeof req.query.page === 'string') {
         const num = (v: unknown) =>
           typeof v === 'string' ? Number.parseInt(v, 10) || undefined : undefined;
@@ -33,6 +62,7 @@ export class AdminOrderController {
           paymentMethod,
           needsTracking,
           search,
+          channel,
           page: num(req.query.page),
           pageSize: num(req.query.pageSize),
         });
