@@ -768,6 +768,8 @@ export interface ManualOrderLine {
   quantity: number;
   /** Leave out for the catalogue price. */
   unitPrice?: number | null;
+  /** What was agreed, e.g. "dinosaur theme, 15 pieces"; added to the item name. */
+  details?: string | null;
   giftCard?: {
     designId: string;
     childName: string;

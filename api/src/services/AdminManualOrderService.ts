@@ -91,11 +91,12 @@ export class AdminManualOrderService {
     const placedAt = resolvePlacedAt(input.placedAt, now);
 
     // Same prices, stock checks and pack rules as the website.
-    const priced = await this.orderService.priceItems(input.items);
+    const priced = await this.orderService.priceItems(input.items, { includeHidden: true });
     const lines = priced.items.map((item, i) => {
-      const unitPrice = input.items[i].unitPrice;
-      if (unitPrice === null || unitPrice === undefined) return item;
-      return { ...item, price: unitPrice, lineTotal: round2(unitPrice * item.quantity) };
+      const { unitPrice, details } = input.items[i];
+      const named = details ? { ...item, name: `${item.name} — ${details}` } : item;
+      if (unitPrice === null || unitPrice === undefined) return named;
+      return { ...named, price: unitPrice, lineTotal: round2(unitPrice * item.quantity) };
     });
     for (const line of lines) {
       if (!line.giftCard) continue;

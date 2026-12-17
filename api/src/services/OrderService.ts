@@ -221,10 +221,18 @@ export class OrderService {
   }
 
   /** Catalogue prices and stock checks for order lines; also used for orders staff add by hand. */
-  async priceItems(items: CheckoutInput['items']) {
+  async priceItems(
+    items: CheckoutInput['items'],
+    /** Staff orders may use products hidden from the shop, e.g. custom kits. */
+    options: { includeHidden?: boolean } = {}
+  ) {
     if (items.length === 0) throw new AppError('Cart is empty', 400);
     const products = await prisma.product.findMany({
-      where: { id: { in: items.map((i) => i.productId) }, deletedAt: null, isActive: true },
+      where: {
+        id: { in: items.map((i) => i.productId) },
+        deletedAt: null,
+        ...(options.includeHidden ? {} : { isActive: true }),
+      },
       include: {
         images: { orderBy: { sortOrder: 'asc' }, take: 1 },
         variants: { where: { deletedAt: null, isActive: true } },
