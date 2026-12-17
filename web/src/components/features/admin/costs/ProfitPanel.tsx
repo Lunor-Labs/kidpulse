@@ -66,7 +66,8 @@ export function ProfitPanel({
     },
     { label: 'Products', value: -data.costs.items },
     ...(data.costs.addOns ? [{ label: 'Thank-you cards', value: -data.costs.addOns }] : []),
-    { label: 'Packaging', value: -data.costs.packaging },
+    { label: 'Product packaging', value: -data.costs.productPackaging },
+    { label: 'Parcel packaging', value: -data.costs.packaging },
     { label: 'Courier', value: -data.costs.courier },
     { label: 'Payment fees', value: -data.costs.paymentFees },
     {

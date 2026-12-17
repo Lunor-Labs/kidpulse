@@ -24,6 +24,15 @@ export function resolveUnitCost(costs: {
   return costs.pack ?? costs.variant ?? costs.product ?? null;
 }
 
+/** Packaging for one unit, most specific first; none set is 0. */
+export function resolveUnitPackaging(costs: {
+  pack?: number | null;
+  variant?: number | null;
+  product?: number | null;
+}): number {
+  return costs.pack ?? costs.variant ?? costs.product ?? 0;
+}
+
 /** One printed thank-you card per gift on the line. */
 export function lineAddOnCost(hasGiftCard: boolean, quantity: number, s: CostSettings): number {
   return hasGiftCard ? round2(s.giftCardCost * quantity) : 0;
@@ -72,6 +81,8 @@ export interface ProfitLine {
   quantity: number;
   unitCost: number | null;
   addOnCost: number;
+  /** Packaging for one unit. */
+  unitPackaging: number;
 }
 
 export interface ProfitOrder {
@@ -98,7 +109,10 @@ export function lineProfits(order: ProfitOrder): LineProfit[] {
   const discountRate = order.subtotal > 0 ? Math.min(1, order.discountAmount / order.subtotal) : 0;
   return order.items.map((line) => {
     const revenue = round2(line.lineTotal * (1 - discountRate));
-    const cost = line.unitCost === null ? null : round2(line.unitCost * line.quantity + line.addOnCost);
+    const cost =
+      line.unitCost === null
+        ? null
+        : round2((line.unitCost + line.unitPackaging) * line.quantity + line.addOnCost);
     return {
       productId: line.productId,
       revenue,
@@ -112,6 +126,9 @@ export interface OrderProfit {
   revenue: number;
   itemCost: number;
   addOnCost: number;
+  /** Each product's own packaging. */
+  itemPackaging: number;
+  /** The parcel: outer box, bubble wrap, tape. */
   packagingCost: number;
   courierCost: number;
   paymentFee: number;
@@ -125,13 +142,15 @@ export interface OrderProfit {
 export function orderProfit(order: ProfitOrder): OrderProfit {
   const itemCost = round2(order.items.reduce((a, l) => a + (l.unitCost ?? 0) * l.quantity, 0));
   const addOnCost = round2(order.items.reduce((a, l) => a + l.addOnCost, 0));
+  const itemPackaging = round2(order.items.reduce((a, l) => a + l.unitPackaging * l.quantity, 0));
   const totalCost = round2(
-    itemCost + addOnCost + order.packagingCost + order.courierCost + order.paymentFee
+    itemCost + addOnCost + itemPackaging + order.packagingCost + order.courierCost + order.paymentFee
   );
   return {
     revenue: order.total,
     itemCost,
     addOnCost,
+    itemPackaging,
     packagingCost: order.packagingCost,
     courierCost: order.courierCost,
     paymentFee: order.paymentFee,

@@ -7,6 +7,7 @@ import {
   orderProfit,
   lineProfits,
   resolveUnitCost,
+  resolveUnitPackaging,
   round2,
 } from '../lib/costs';
 import { prisma } from '../lib/prisma';
@@ -87,12 +88,14 @@ export interface ProductCostRow {
   isActive: boolean;
   price: number;
   costPrice: number | null;
+  packagingCost: number | null;
   options: Array<{
     type: 'VARIANT' | 'PACK';
     id: string;
     label: string;
     price: number;
     costPrice: number | null;
+    packagingCost: number | null;
     isActive: boolean;
   }>;
 }
@@ -109,6 +112,7 @@ export interface OrderCostDetail {
     lineTotal: number;
     revenue: number;
     unitCost: number | null;
+    unitPackaging: number;
     addOnCost: number;
     cost: number | null;
     profit: number | null;
@@ -217,11 +221,19 @@ export class CostService {
         isActive: true,
         price: true,
         costPrice: true,
+        packagingCost: true,
         category: { select: { name: true } },
         variants: {
           where: { deletedAt: null },
           orderBy: { sortOrder: 'asc' },
-          select: { id: true, label: true, price: true, costPrice: true, isActive: true },
+          select: {
+            id: true,
+            label: true,
+            price: true,
+            costPrice: true,
+            packagingCost: true,
+            isActive: true,
+          },
         },
         hasMultiStageVariants: true,
         variantStages: {
@@ -234,6 +246,7 @@ export class CostService {
                 label: true,
                 priceOverride: true,
                 costPrice: true,
+                packagingCost: true,
                 isActive: true,
               },
             },
@@ -248,6 +261,7 @@ export class CostService {
       isActive: p.isActive,
       price: Number(p.price),
       costPrice: num(p.costPrice),
+      packagingCost: num(p.packagingCost),
       options: [
         ...p.variants.map((v) => ({
           type: 'VARIANT' as const,
@@ -255,6 +269,7 @@ export class CostService {
           label: v.label,
           price: Number(v.price),
           costPrice: num(v.costPrice),
+          packagingCost: num(v.packagingCost),
           isActive: v.isActive,
         })),
         ...(p.hasMultiStageVariants
@@ -265,6 +280,7 @@ export class CostService {
                 label: o.label,
                 price: num(o.priceOverride) ?? Number(p.price),
                 costPrice: num(o.costPrice),
+                packagingCost: num(o.packagingCost),
                 isActive: o.isActive,
               })),
             )
@@ -274,44 +290,41 @@ export class CostService {
   }
 
   async updateProductCosts(actor: AuthUser, input: ProductCostsInput): Promise<number> {
+    const FIELD_LABEL = { costPrice: 'cost', packagingCost: 'packaging' } as const;
     return prisma.$transaction(async (tx) => {
       const entries: CostChangeEntry[] = [];
       for (const change of input.changes) {
-        const costPrice = change.costPrice === null ? null : round2(change.costPrice);
+        const field = change.field;
+        const value = change.value === null ? null : round2(change.value);
+        let current: { old: number | null; label: string; productId: string };
         if (change.type === 'PRODUCT') {
           const row = await tx.product.findFirst({
             where: { id: change.id, deletedAt: null },
-            select: { id: true, name: true, costPrice: true },
+            select: { id: true, name: true, costPrice: true, packagingCost: true },
           });
           if (!row) throw new AppError('Product not found', 404);
-          if (num(row.costPrice) === costPrice) continue;
-          await tx.product.update({ where: { id: row.id }, data: { costPrice } });
-          entries.push({
-            entityType: 'PRODUCT',
-            entityId: row.id,
-            parentId: row.id,
-            field: 'costPrice',
-            label: row.name,
-            oldValue: money(num(row.costPrice)),
-            newValue: money(costPrice),
-          });
+          current = { old: num(row[field]), label: row.name, productId: row.id };
+          if (current.old === value) continue;
+          await tx.product.update({ where: { id: row.id }, data: { [field]: value } });
         } else if (change.type === 'VARIANT') {
           const row = await tx.productVariant.findFirst({
             where: { id: change.id, deletedAt: null },
-            select: { id: true, label: true, costPrice: true, product: { select: { id: true, name: true } } },
+            select: {
+              id: true,
+              label: true,
+              costPrice: true,
+              packagingCost: true,
+              product: { select: { id: true, name: true } },
+            },
           });
           if (!row) throw new AppError('Option not found', 404);
-          if (num(row.costPrice) === costPrice) continue;
-          await tx.productVariant.update({ where: { id: row.id }, data: { costPrice } });
-          entries.push({
-            entityType: 'VARIANT',
-            entityId: row.id,
-            parentId: row.product.id,
-            field: 'costPrice',
+          current = {
+            old: num(row[field]),
             label: `${row.product.name} — ${row.label}`,
-            oldValue: money(num(row.costPrice)),
-            newValue: money(costPrice),
-          });
+            productId: row.product.id,
+          };
+          if (current.old === value) continue;
+          await tx.productVariant.update({ where: { id: row.id }, data: { [field]: value } });
         } else {
           const row = await tx.variantStageOption.findFirst({
             where: { id: change.id, stage: { stageOrder: 0 } },
@@ -319,22 +332,28 @@ export class CostService {
               id: true,
               label: true,
               costPrice: true,
+              packagingCost: true,
               stage: { select: { product: { select: { id: true, name: true } } } },
             },
           });
           if (!row) throw new AppError('Pack not found', 404);
-          if (num(row.costPrice) === costPrice) continue;
-          await tx.variantStageOption.update({ where: { id: row.id }, data: { costPrice } });
-          entries.push({
-            entityType: 'PACK',
-            entityId: row.id,
-            parentId: row.stage.product.id,
-            field: 'costPrice',
+          current = {
+            old: num(row[field]),
             label: `${row.stage.product.name} — ${row.label}`,
-            oldValue: money(num(row.costPrice)),
-            newValue: money(costPrice),
-          });
+            productId: row.stage.product.id,
+          };
+          if (current.old === value) continue;
+          await tx.variantStageOption.update({ where: { id: row.id }, data: { [field]: value } });
         }
+        entries.push({
+          entityType: change.type,
+          entityId: change.id,
+          parentId: current.productId,
+          field,
+          label: `${current.label} (${FIELD_LABEL[field]})`,
+          oldValue: money(current.old),
+          newValue: money(value),
+        });
       }
       await logCostChanges(tx, actor, entries);
       return entries.length;
@@ -391,6 +410,7 @@ export class CostService {
             lineTotal: true,
             unitCost: true,
             addOnCost: true,
+            unitPackaging: true,
           },
         },
       },
@@ -413,6 +433,7 @@ export class CostService {
         quantity: l.quantity,
         unitCost: num(l.unitCost),
         addOnCost: Number(l.addOnCost),
+        unitPackaging: Number(l.unitPackaging),
       })),
     };
     const perLine = lineProfits(profitInput);
@@ -433,6 +454,7 @@ export class CostService {
         lineTotal: Number(l.lineTotal),
         revenue: perLine[i].revenue,
         unitCost: num(l.unitCost),
+        unitPackaging: Number(l.unitPackaging),
         addOnCost: Number(l.addOnCost),
         cost: perLine[i].cost,
         profit: perLine[i].profit,
@@ -478,6 +500,24 @@ export class CostService {
             label: `${order.orderNumber} — ${line.name}`,
             oldValue: money(num(line.unitCost)),
             newValue: money(unitCost),
+          });
+        }
+        if (
+          change.unitPackaging !== undefined &&
+          round2(change.unitPackaging) !== Number(line.unitPackaging)
+        ) {
+          await tx.orderItem.update({
+            where: { id: line.id },
+            data: { unitPackaging: round2(change.unitPackaging) },
+          });
+          entries.push({
+            entityType: 'ORDER_ITEM',
+            entityId: line.id,
+            parentId: order.id,
+            field: 'unitPackaging',
+            label: `${order.orderNumber} — ${line.name} (packaging)`,
+            oldValue: Number(line.unitPackaging).toFixed(2),
+            newValue: round2(change.unitPackaging).toFixed(2),
           });
         }
         if (change.addOnCost !== undefined && round2(change.addOnCost) !== Number(line.addOnCost)) {
@@ -624,10 +664,11 @@ export class CostService {
             id: true,
             quantity: true,
             unitCost: true,
+            unitPackaging: true,
             giftCard: true,
             stageOptionIds: true,
-            product: { select: { costPrice: true } },
-            variant: { select: { costPrice: true } },
+            product: { select: { costPrice: true, packagingCost: true } },
+            variant: { select: { costPrice: true, packagingCost: true } },
           },
         },
       },
@@ -635,9 +676,10 @@ export class CostService {
     const packIds = [...new Set(orders.flatMap((o) => o.items.flatMap((l) => l.stageOptionIds)))];
     const packs = await prisma.variantStageOption.findMany({
       where: { id: { in: packIds }, stage: { stageOrder: 0 } },
-      select: { id: true, costPrice: true },
+      select: { id: true, costPrice: true, packagingCost: true },
     });
     const packCost = new Map(packs.map((p) => [p.id, num(p.costPrice)]));
+    const packPackaging = new Map(packs.map((p) => [p.id, num(p.packagingCost)]));
 
     let ordersFilled = 0;
     let linesFilled = 0;
@@ -675,12 +717,22 @@ export class CostService {
               order.costsRecordedAt === null
                 ? lineAddOnCost(Boolean(line.giftCard), line.quantity, settings)
                 : null;
-            if (unitCost === null && addOn === null) continue;
+            // Packaging is filled with the cost, never over one already there.
+            const unitPackaging =
+              (order.costsRecordedAt === null || unitCost !== null) && Number(line.unitPackaging) === 0
+                ? resolveUnitPackaging({
+                    pack: line.stageOptionIds.map((id) => packPackaging.get(id)).find((c) => c != null),
+                    variant: num(line.variant?.packagingCost),
+                    product: num(line.product.packagingCost),
+                  })
+                : 0;
+            if (unitCost === null && addOn === null && unitPackaging === 0) continue;
             await tx.orderItem.update({
               where: { id: line.id },
               data: {
                 ...(unitCost !== null && { unitCost }),
                 ...(addOn !== null && { addOnCost: addOn }),
+                ...(unitPackaging > 0 && { unitPackaging }),
               },
             });
             if (unitCost !== null) linesFilled += 1;
