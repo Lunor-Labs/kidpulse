@@ -1,21 +1,12 @@
 import Image from 'next/image';
 import Link from 'next/link';
+import { HeroVideoBackground } from './HeroVideoBackground';
 
 export function Hero() {
   return (
-    <section className="relative overflow-hidden bg-gradient-to-b from-brand-cream to-[#fff8ec]">
+    <section className="relative isolate overflow-hidden">
 
-      {/* Background radial blobs */}
-      <div
-        aria-hidden
-        className="pointer-events-none absolute -right-28 -top-28 h-96 w-96 rounded-full"
-        style={{ background: 'radial-gradient(circle, rgba(56,182,255,0.18), transparent 70%)' }}
-      />
-      <div
-        aria-hidden
-        className="pointer-events-none absolute bottom-[-100px] left-[8%] h-72 w-72 rounded-full"
-        style={{ background: 'radial-gradient(circle, rgba(237,63,127,0.12), transparent 70%)' }}
-      />
+      <HeroVideoBackground />
 
       {/* ── Main two-column grid ── */}
       <div className="relative mx-auto grid max-w-7xl items-center gap-10 px-5 pb-6 sm:px-8 md:grid-cols-2">
