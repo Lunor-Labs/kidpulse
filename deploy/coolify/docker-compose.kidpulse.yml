@@ -49,8 +49,11 @@ services:
       META_GRAPH_VERSION: '${META_GRAPH_VERSION}'
       META_TEST_EVENT_CODE: '${META_TEST_EVENT_CODE}'
       META_IGNORE_EMAILS: '${META_IGNORE_EMAILS}'
-    ports:
-      - '4001:4000'
+    # Internal only: Coolify's Traefik proxy reaches this over the Docker network.
+    # Never use `ports:` here. It opens the API to the internet without HTTPS and
+    # lets callers fake X-Forwarded-For, which defeats the login rate limit.
+    expose:
+      - '4000'
     networks:
       - default
       - postgres_net
