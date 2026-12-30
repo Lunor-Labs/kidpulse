@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   defaultPackId,
+  defaultQuantities,
   describeCharacters,
   quantitiesForPack,
   setCharacterQuantity,
@@ -32,6 +33,18 @@ describe('defaultPackId', () => {
   it('chooses nothing when every character is sold out', () => {
     const soldOut = { ...characters, options: characters.options.map((o) => ({ ...o, stockQuantity: 0 })) };
     expect(defaultPackId(packs, soldOut)).toBeNull();
+  });
+});
+
+describe('defaultQuantities', () => {
+  it('chooses the first character in stock, in admin order', () => {
+    expect(defaultQuantities(characters)).toEqual({ lion: 1 });
+    const lionGone = { ...characters, options: characters.options.map((o) => (o.id === 'lion' ? { ...o, stockQuantity: 0 } : o)) };
+    expect(defaultQuantities(lionGone)).toEqual({ owl: 1 });
+  });
+
+  it('chooses nothing when every character is sold out', () => {
+    expect(defaultQuantities({ ...characters, options: [cat] })).toEqual({});
   });
 });
 

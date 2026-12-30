@@ -17,6 +17,7 @@ import { MultiStageSelector, type VariantStage } from './MultiStageSelector';
 import {
   anyCharacterInStock,
   defaultPackId,
+  defaultQuantities,
   describeCharacters,
   packSize,
   packStages,
@@ -65,7 +66,9 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
   const stages = (hasMultiStage ? product.variantStages : []) as VariantStage[];
   const { packs, characters } = packStages(stages);
   const [packId, setPackId] = useState<string | null>(() => defaultPackId(packs, characters));
-  const [characterQuantities, setCharacterQuantities] = useState<CharacterQuantities>({});
+  const [characterQuantities, setCharacterQuantities] = useState<CharacterQuantities>(() =>
+    defaultQuantities(characters)
+  );
   const selectedStage1Option = packs?.options.find((o) => o.id === packId) ?? null;
   const charactersNeeded = packSize(selectedStage1Option);
   const charactersLeft = charactersNeeded - totalChosen(characterQuantities);
@@ -97,8 +100,6 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
   const reviewCount = product.reviewCount ?? 0;
   const multiStageReady = !hasMultiStage || packReady;
   const canAddToCart = !isOutOfStock && multiStageReady;
-  // Until the pack is full, the main button takes the shopper to the characters.
-  const choosingCharacters = hasMultiStage && !isOutOfStock && selectedStage1Option !== null && !packReady;
 
   const firstImageSrc = extractFirstImage(product.description);
   const descriptionWithoutFirstImage = firstImageSrc
@@ -298,29 +299,21 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
             : 'mb-3'
         }
       >
+        {hasMultiStage && !isOutOfStock && selectedStage1Option && !packReady && (
+          <p id="pack-progress" className="mb-2 text-center text-[0.8rem] font-semibold text-brand-indigo">
+            Choose {charactersLeft} more character{charactersLeft > 1 ? 's' : ''} to add this pack
+          </p>
+        )}
         <button
-          onClick={
-            choosingCharacters
-              ? () => document.getElementById('pack-characters')?.scrollIntoView({ behavior: 'smooth' })
-              : withCard
-                ? () => setCardOpen(true)
-                : handleAddToCart
-          }
-          disabled={!canAddToCart && !choosingCharacters}
-          className={`w-full rounded-[14px] py-4 text-[1rem] font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
-            choosingCharacters
-              ? 'border-2 border-brand-indigo bg-white text-brand-indigo hover:bg-brand-indigo/5'
-              : 'bg-brand-indigo text-white hover:bg-brand-indigo-soft'
-          }`}
+          onClick={withCard ? () => setCardOpen(true) : handleAddToCart}
+          disabled={!canAddToCart}
+          aria-describedby={hasMultiStage && !packReady ? 'pack-progress' : undefined}
+          className="w-full rounded-[14px] bg-brand-indigo py-4 text-[1rem] font-bold text-white transition-colors hover:bg-brand-indigo-soft disabled:cursor-not-allowed disabled:opacity-50"
         >
           {isOutOfStock
             ? '✕ Out of Stock'
-            : hasMultiStage && !packReady
-              ? charactersLeft === charactersNeeded
-                ? `Choose ${charactersNeeded === 1 ? 'a character' : `${charactersNeeded} characters`} ↓`
-                : `Pick ${charactersLeft} more character${charactersLeft > 1 ? 's' : ''} ↓`
-              : hasMultiStage
-                ? `🛒 Add to cart · ${formatPrice(activePrice)}`
+            : hasMultiStage
+              ? `🛒 Add to cart · ${formatPrice(activePrice)}`
                 : withCard
                   ? 'Add card details & continue'
                   : '🛒 Add to Cart'}

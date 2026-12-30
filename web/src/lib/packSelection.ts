@@ -46,6 +46,12 @@ export function defaultPackId(packs: PackStage | null, characters: PackStage | n
   return inAdminOrder(packs.options)[0]?.id ?? null;
 }
 
+/** The characters chosen when the page opens: the first one in stock, in admin order. */
+export function defaultQuantities(characters: PackStage | null): CharacterQuantities {
+  const first = inAdminOrder(characters?.options ?? []).find((o) => o.stockQuantity > 0);
+  return first ? { [first.id]: 1 } : {};
+}
+
 export function totalChosen(quantities: CharacterQuantities): number {
   return Object.values(quantities).reduce((sum, n) => sum + n, 0);
 }
