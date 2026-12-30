@@ -1,8 +1,14 @@
 'use client';
 
-import Image from 'next/image';
-import { useState } from 'react';
-import type { StageSelection } from '@/stores/cartStore';
+import {
+  anyCharacterInStock,
+  inAdminOrder,
+  packSize,
+  packStages,
+  setCharacterQuantity,
+  totalChosen,
+  type CharacterQuantities,
+} from '@/lib/packSelection';
 
 export interface StageOption {
   id: string;
@@ -24,267 +30,181 @@ export interface VariantStage {
   options: StageOption[];
 }
 
-export interface MultiStageSelectorValue {
-  stage1OptionId: string;
-  stage1Label: string;
-  stageSelections: StageSelection[];
-  priceOverride: number | null;
-  displayLabel: string;
-}
-
 interface Props {
   stages: VariantStage[];
-  onAddPack: (value: MultiStageSelectorValue) => void;
-  onRemovePack?: (index: number) => void;
-  onStage1Select?: (option: StageOption | null) => void;
+  /** The chosen pack (a stage-1 option), or null when nothing can be chosen. */
+  packId: string | null;
+  quantities: CharacterQuantities;
+  onPackChange: (packId: string) => void;
+  onQuantitiesChange: (quantities: CharacterQuantities) => void;
 }
 
-function CharacterPicker({
-  stage2,
-  packSize,
-  onConfirm,
-  onBack,
-}: {
-  stage2: VariantStage;
-  packSize: number;
-  onConfirm: (selections: StageSelection[]) => void;
-  onBack: () => void;
-}) {
-  const [quantities, setQuantities] = useState<Record<string, number>>({});
-
-  const totalSelected = Object.values(quantities).reduce((a, b) => a + b, 0);
-  const remaining = packSize - totalSelected;
-
-  function setQty(optionId: string, qty: number) {
-    const opt = stage2.options.find((o) => o.id === optionId);
-    if (!opt) return;
-    const newQty = Math.max(0, Math.min(qty, packSize));
-    const newTotalWithout = totalSelected - (quantities[optionId] ?? 0);
-    const canAdd = packSize - newTotalWithout;
-    const finalQty = Math.min(newQty, canAdd);
-    setQuantities((prev) => ({ ...prev, [optionId]: finalQty }));
-  }
-
-  function handleConfirm() {
-    const selections: StageSelection[] = Object.entries(quantities)
-      .filter(([, qty]) => qty > 0)
-      .map(([optionId, quantity]) => ({ optionId, quantity }));
-    onConfirm(selections);
-  }
-
-  return (
-    <div className="space-y-3">
-      <div className="flex items-center justify-between">
-        <p className="text-[0.84rem] font-semibold text-brand-ink">{stage2.label}</p>
-        <span className={`text-[0.78rem] font-semibold ${remaining === 0 ? 'text-brand-olive' : 'text-brand-indigo'}`}>
-          {remaining === 0 ? '✔ Pack complete' : `${totalSelected}/${packSize} selected`}
-        </span>
-      </div>
-
-      <p className="text-[0.74rem] text-brand-ink-soft">
-        Set the quantity for each character. Total must equal {packSize}.
-      </p>
-
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-        {stage2.options.map((opt) => {
-          const qty = quantities[opt.id] ?? 0;
-          const outOfStock = opt.stockQuantity === 0;
-          return (
-            <div
-              key={opt.id}
-              className={`flex items-center gap-3 rounded-[12px] border p-2.5 transition-colors ${qty > 0
-                  ? 'border-brand-sky-deep bg-brand-sky-deep/5'
-                  : outOfStock
-                    ? 'border-brand-line bg-brand-cream/30 opacity-50'
-                    : 'border-brand-line bg-white'
-                }`}
-            >
-              <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-[8px] bg-brand-cream/60">
-                {opt.imageUrl ? (
-                  <img src={opt.imageUrl} alt={opt.label} className="h-full w-full object-cover" />
-                ) : (
-                  <div className="flex h-full w-full items-center justify-center text-[1.4rem]">🎨</div>
-                )}
-              </div>
-
-              <div className="flex-1 min-w-0">
-                <p className="truncate text-[0.84rem] font-semibold text-brand-ink">{opt.label}</p>
-                {outOfStock && (
-                  <p className="text-[0.7rem] text-brand-berry font-semibold">Out of stock</p>
-                )}
-              </div>
-
-              {!outOfStock && (
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => setQty(opt.id, qty - 1)}
-                    disabled={qty === 0}
-                    className="flex h-7 w-7 items-center justify-center rounded-full border border-brand-line text-[0.9rem] font-bold text-brand-ink hover:bg-brand-cream disabled:opacity-30"
-                  >
-                    −
-                  </button>
-                  <span className="w-5 text-center text-[0.86rem] font-bold text-brand-ink">{qty}</span>
-                  <button
-                    type="button"
-                    onClick={() => setQty(opt.id, qty + 1)}
-                    disabled={remaining === 0}
-                    className="flex h-7 w-7 items-center justify-center rounded-full border border-brand-line text-[0.9rem] font-bold text-brand-ink hover:bg-brand-cream disabled:opacity-30"
-                  >
-                    +
-                  </button>
-                </div>
-              )}
-            </div>
-          );
-        })}
-      </div>
-
-      <div className="flex gap-2 pt-1">
-        <button
-          type="button"
-          onClick={onBack}
-          className="rounded-full border border-brand-line bg-white px-4 py-2 text-[0.84rem] font-semibold text-brand-ink hover:bg-brand-cream"
-        >
-          ← Back
-        </button>
-        <button
-          type="button"
-          disabled={remaining !== 0}
-          onClick={handleConfirm}
-          className="flex-1 rounded-full bg-brand-indigo px-4 py-2 text-[0.84rem] font-bold text-white hover:bg-brand-indigo/90 disabled:opacity-40 disabled:cursor-not-allowed"
-        >
-          {remaining === 0 ? '✔ Add this pack' : `Select ${remaining} more`}
-        </button>
-      </div>
-    </div>
-  );
+function formatPrice(p: number) {
+  return `Rs. ${p.toLocaleString('en-LK')}`;
 }
 
-export function MultiStageSelector({ stages, onAddPack, onRemovePack, onStage1Select }: Props) {
-  const stage1 = stages.find((s) => s.stageOrder === 0);
-  const stage2 = stages.find((s) => s.stageOrder === 1);
+/**
+ * Pack and character picker for multi-stage products. Every pack stays on
+ * screen and the characters show at once, so a shopper can switch packs with
+ * one tap; the product page owns the state and its main button adds the pack.
+ */
+export function MultiStageSelector({ stages, packId, quantities, onPackChange, onQuantitiesChange }: Props) {
+  const { packs, characters } = packStages(stages);
+  if (!packs || !characters) return null;
 
-  const [selectedS1Id, setSelectedS1Id] = useState<string | null>(null);
-  const [step, setStep] = useState<'pack' | 'characters'>('pack');
-  const [addedPacks, setAddedPacks] = useState<MultiStageSelectorValue[]>([]);
-
-  const selectedS1Option = stage1?.options.find((o) => o.id === selectedS1Id) ?? null;
-  const packSize = selectedS1Option?.selectCount ?? 0;
-
-  const inStockS2Count = stage2?.options.filter((o) => o.stockQuantity > 0).length ?? 0;
-
-  function handlePackSelect(optionId: string) {
-    const option = stage1?.options.find((o) => o.id === optionId) ?? null;
-    setSelectedS1Id(optionId);
-    setStep('characters');
-    onStage1Select?.(option);
-  }
-
-  function handleBack() {
-    setSelectedS1Id(null);
-    setStep('pack');
-    onStage1Select?.(null);
-  }
-
-  function handleCharactersConfirm(selections: StageSelection[]) {
-    if (!selectedS1Option) return;
-    const labels = selections.map((sel) => {
-      const opt = stage2?.options.find((o) => o.id === sel.optionId);
-      return sel.quantity > 1 ? `${opt?.label} ×${sel.quantity}` : (opt?.label ?? sel.optionId);
-    });
-    const pack: MultiStageSelectorValue = {
-      stage1OptionId: selectedS1Option.id,
-      stage1Label: selectedS1Option.label,
-      stageSelections: selections,
-      priceOverride: selectedS1Option.priceOverride ?? null,
-      displayLabel: `${selectedS1Option.label} — ${labels.join(', ')}`,
-    };
-    setAddedPacks((prev) => [...prev, pack]);
-    onAddPack(pack);
-    setSelectedS1Id(null);
-    setStep('pack');
-    onStage1Select?.(null);
-  }
-
-  if (!stage1 || !stage2) return null;
+  const pack = packs.options.find((o) => o.id === packId) ?? null;
+  const size = packSize(pack);
+  const chosen = totalChosen(quantities);
+  const remaining = size - chosen;
+  const available = anyCharacterInStock(characters);
 
   return (
-    <div className="space-y-4">
-      {/* Added packs summary */}
-      {addedPacks.length > 0 && (
-        <div className="space-y-1">
-          {addedPacks.map((pack, i) => (
-            <div
-              key={i}
-              className="flex items-center gap-2 rounded-[10px] bg-brand-olive/10 px-3 py-2 text-[0.78rem]"
-            >
-              <span className="text-brand-olive">✔</span>
-              <span className="font-semibold text-brand-ink">{pack.stage1Label}</span>
-              <span className="text-brand-ink-soft">—</span>
-              <span className="text-brand-ink-soft truncate">
-                {pack.stageSelections.map((sel) => {
-                  const opt = stage2.options.find((o) => o.id === sel.optionId);
-                  return sel.quantity > 1 ? `${opt?.label} ×${sel.quantity}` : opt?.label;
-                }).join(', ')}
-              </span>
+    <div className="space-y-5">
+      <div>
+        <p id="pack-heading" className="mb-2 text-[0.84rem] font-semibold text-brand-ink">
+          {packs.label}
+        </p>
+        <div role="radiogroup" aria-labelledby="pack-heading" className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-2">
+          {inAdminOrder(packs.options).map((opt) => {
+            const selected = opt.id === packId;
+            const count = packSize(opt);
+            return (
               <button
+                key={opt.id}
                 type="button"
-                onClick={() => {
-                  setAddedPacks((prev) => prev.filter((_, pi) => pi !== i));
-                  onRemovePack?.(i);
-                }}
-                className="ml-auto shrink-0 text-brand-ink-soft hover:text-brand-berry"
+                role="radio"
+                aria-checked={selected}
+                disabled={!available}
+                onClick={() => onPackChange(opt.id)}
+                className={[
+                  'rounded-[12px] border-2 px-3 py-2.5 text-left transition-colors',
+                  !available
+                    ? 'cursor-not-allowed border-brand-line bg-brand-cream/40 opacity-60'
+                    : selected
+                      ? 'border-brand-indigo bg-brand-indigo/5'
+                      : 'border-brand-line bg-white hover:border-brand-indigo/50',
+                ].join(' ')}
               >
-                ×
+                <span className="block text-[0.86rem] font-bold leading-tight text-brand-ink">{opt.label}</span>
+                <span className="mt-0.5 block text-[0.78rem] text-brand-ink-soft">
+                  {opt.priceOverride != null
+                    ? formatPrice(opt.priceOverride)
+                    : `${count} character${count > 1 ? 's' : ''}`}
+                </span>
               </button>
-            </div>
-          ))}
+            );
+          })}
         </div>
-      )}
+        {!available && (
+          <p className="mt-2 text-[0.8rem] font-semibold text-brand-berry">All characters are out of stock.</p>
+        )}
+      </div>
 
-      {step === 'pack' && (
-        <div>
-          <p className="mb-2 text-[0.84rem] font-semibold text-brand-ink">
-            {addedPacks.length > 0 ? `Add another ${stage1.label}` : stage1.label}
+      {pack && (
+        <div id="pack-characters" className="scroll-mt-24">
+          <div className="mb-1 flex items-center justify-between gap-2">
+            <p className="text-[0.84rem] font-semibold text-brand-ink">{characters.label}</p>
+            <span
+              aria-live="polite"
+              className={`text-[0.78rem] font-semibold ${remaining === 0 ? 'text-brand-olive' : 'text-brand-indigo'}`}
+            >
+              {remaining === 0 ? '✔ Pack complete' : `${chosen}/${size} chosen`}
+            </span>
+          </div>
+          <p className="mb-3 text-[0.76rem] text-brand-ink-soft">
+            {size === 1
+              ? 'Tap a character to choose it.'
+              : `Choose ${size} characters. You can pick the same one more than once.`}
           </p>
-          <div className="flex flex-wrap gap-2">
-            {stage1.options.map((opt) => {
-              const outOfStock = inStockS2Count === 0;
+
+          <div className="grid grid-cols-2 gap-2">
+            {inAdminOrder(characters.options).map((opt) => {
+              const qty = quantities[opt.id] ?? 0;
+              const outOfStock = opt.stockQuantity === 0;
+              // A one-character pack swaps the choice, so its cards stay tappable.
+              const canAdd = !outOfStock && (size === 1 || (remaining > 0 && qty < opt.stockQuantity));
+              const set = (n: number) => onQuantitiesChange(setCharacterQuantity(quantities, opt, n, size));
+
               return (
-                <button
+                <div
                   key={opt.id}
-                  type="button"
-                  disabled={outOfStock}
-                  onClick={() => handlePackSelect(opt.id)}
                   className={[
-                    'rounded-[10px] border px-4 py-2 text-[0.84rem] font-semibold transition-colors',
-                    outOfStock
-                      ? 'cursor-not-allowed border-brand-line bg-brand-cream/40 text-brand-ink-soft line-through opacity-60'
-                      : 'border-brand-line bg-white text-brand-ink hover:border-brand-indigo hover:text-brand-indigo',
+                    'flex items-center gap-2.5 rounded-[12px] border-2 p-2 transition-colors',
+                    qty > 0
+                      ? 'border-brand-sky-deep bg-brand-sky-deep/5'
+                      : outOfStock
+                        ? 'border-brand-line bg-brand-cream/30 opacity-50'
+                        : 'border-brand-line bg-white',
                   ].join(' ')}
                 >
-                  {opt.label}
-                  {opt.priceOverride != null && (
-                    <span className="ml-1 text-[0.74rem] font-normal opacity-80">
-                      · Rs. {opt.priceOverride.toLocaleString('en-LK')}
-                    </span>
-                  )}
-                  {outOfStock && <span className="ml-1 text-[0.72rem] font-normal">· Out of stock</span>}
-                </button>
+                  <button
+                    type="button"
+                    disabled={!canAdd}
+                    onClick={() => set(size === 1 ? 1 : qty + 1)}
+                    aria-pressed={qty > 0}
+                    aria-label={
+                      outOfStock
+                        ? `${opt.label}, out of stock`
+                        : size === 1
+                          ? `Choose ${opt.label}`
+                          : `Add ${opt.label}${qty > 0 ? `, ${qty} chosen` : ''}`
+                    }
+                    className="relative h-14 w-14 shrink-0 overflow-hidden rounded-[8px] bg-brand-cream/60 disabled:cursor-default"
+                  >
+                    {opt.imageUrl ? (
+                      <img src={opt.imageUrl} alt="" className="h-full w-full object-cover" />
+                    ) : (
+                      <span className="flex h-full w-full items-center justify-center text-[1.4rem]">🎨</span>
+                    )}
+                    {qty > 0 && (
+                      <span className="absolute inset-0 flex items-center justify-center bg-brand-sky-deep/70 text-[1.1rem] font-bold text-white">
+                        {size === 1 ? '✔' : `×${qty}`}
+                      </span>
+                    )}
+                  </button>
+
+                  <div className="min-w-0 flex-1">
+                    <button
+                      type="button"
+                      tabIndex={-1}
+                      aria-hidden="true"
+                      disabled={!canAdd}
+                      onClick={() => set(size === 1 ? 1 : qty + 1)}
+                      className="block w-full truncate text-left text-[0.84rem] font-semibold text-brand-ink disabled:cursor-default"
+                    >
+                      {opt.label}
+                    </button>
+                    {outOfStock && <span className="block text-[0.7rem] font-semibold text-brand-berry">Out of stock</span>}
+
+                    {size > 1 && !outOfStock && (
+                      <div className="mt-1 flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => set(qty - 1)}
+                          disabled={qty === 0}
+                          aria-label={`Remove one ${opt.label}`}
+                          className="flex h-7 w-7 items-center justify-center rounded-full border border-brand-line text-[0.9rem] font-bold text-brand-ink hover:bg-brand-cream disabled:opacity-30"
+                        >
+                          −
+                        </button>
+                        <span className="w-4 text-center text-[0.86rem] font-bold text-brand-ink">{qty}</span>
+                        <button
+                          type="button"
+                          onClick={() => set(qty + 1)}
+                          disabled={!canAdd}
+                          aria-label={`Add one ${opt.label}`}
+                          className="flex h-7 w-7 items-center justify-center rounded-full border border-brand-line text-[0.9rem] font-bold text-brand-ink hover:bg-brand-cream disabled:opacity-30"
+                        >
+                          +
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </div>
               );
             })}
           </div>
         </div>
-      )}
-
-      {step === 'characters' && selectedS1Option && (
-        <CharacterPicker
-          stage2={stage2}
-          packSize={packSize}
-          onConfirm={handleCharactersConfirm}
-          onBack={handleBack}
-        />
       )}
     </div>
   );

@@ -13,12 +13,18 @@ import { useCartStore } from '@/stores/cartStore';
 import { VariantSelector } from './VariantSelector';
 import { QuantitySelector } from './QuantitySelector';
 import { WishlistButton } from './WishlistButton';
+import { MultiStageSelector, type VariantStage } from './MultiStageSelector';
 import {
-  MultiStageSelector,
-  type MultiStageSelectorValue,
-  type VariantStage,
-  type VariantStageOption,
-} from './MultiStageSelector';
+  anyCharacterInStock,
+  defaultPackId,
+  describeCharacters,
+  packSize,
+  packStages,
+  quantitiesForPack,
+  toStageSelections,
+  totalChosen,
+  type CharacterQuantities,
+} from '@/lib/packSelection';
 import type { Product, Variant } from '@/types/catalog';
 
 function discountPercent(price: number, compareAt: number) {
@@ -53,9 +59,17 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
   const [selectedVariant, setSelectedVariant] = useState<Variant | null>(
     variants.find((v) => v.stockQuantity > 0) ?? variants[0] ?? null
   );
-  const [pendingPacks, setPendingPacks] = useState<MultiStageSelectorValue[]>([]);
   const [quantity, setQuantity] = useState(1);
-  const [selectedStage1Option, setSelectedStage1Option] = useState<VariantStageOption | null>(null);
+
+  // Multi-stage products open with the first pack chosen and its characters showing.
+  const stages = (hasMultiStage ? product.variantStages : []) as VariantStage[];
+  const { packs, characters } = packStages(stages);
+  const [packId, setPackId] = useState<string | null>(() => defaultPackId(packs, characters));
+  const [characterQuantities, setCharacterQuantities] = useState<CharacterQuantities>({});
+  const selectedStage1Option = packs?.options.find((o) => o.id === packId) ?? null;
+  const charactersNeeded = packSize(selectedStage1Option);
+  const charactersLeft = charactersNeeded - totalChosen(characterQuantities);
+  const packReady = selectedStage1Option !== null && charactersLeft === 0;
 
   const isPersonalizable = product.isPersonalizable === true && !hasMultiStage;
   const giftCardState = useGiftCardDraft();
@@ -77,12 +91,14 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
     activeStock = selectedVariant.stockQuantity;
   }
 
-  const isOutOfStock = activeStock === 0;
+  const isOutOfStock = activeStock === 0 || (hasMultiStage && !anyCharacterInStock(characters));
   const pct = activeCompareAt ? discountPercent(activePrice, activeCompareAt) : null;
   const rating = product.avgRating ?? 0;
   const reviewCount = product.reviewCount ?? 0;
-  const multiStageReady = !hasMultiStage || pendingPacks.length > 0;
+  const multiStageReady = !hasMultiStage || packReady;
   const canAddToCart = !isOutOfStock && multiStageReady;
+  // Until the pack is full, the main button takes the shopper to the characters.
+  const choosingCharacters = hasMultiStage && !isOutOfStock && selectedStage1Option !== null && !packReady;
 
   const firstImageSrc = extractFirstImage(product.description);
   const descriptionWithoutFirstImage = firstImageSrc
@@ -103,36 +119,37 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
     const giftCard = withCard ? giftCardState.submit() : null;
     if (withCard && !giftCard) return; // the pop-up shows what is missing
     setCardOpen(false);
-    if (hasMultiStage && pendingPacks.length > 0) {
-      for (const pack of pendingPacks) {
-        addItem(
-          {
-            productId: product.id,
-            variantId: null,
-            variantLabel: pack.displayLabel,
-            stage1OptionId: pack.stage1OptionId,
-            stageSelections: pack.stageSelections,
-            name: product.name,
-            price: pack.priceOverride ?? product.price,
-            imageUrl: product.images[0]?.url ?? null,
-            shippingCost: product.shippingCost ?? null,
-          },
-          1
-        );
-      }
+    if (hasMultiStage && packReady && selectedStage1Option && characters) {
+      const stageSelections = toStageSelections(characterQuantities, characters);
+      const price = selectedStage1Option.priceOverride ?? product.price;
+      addItem(
+        {
+          productId: product.id,
+          variantId: null,
+          variantLabel: `${selectedStage1Option.label} — ${describeCharacters(stageSelections, characters)}`,
+          stage1OptionId: selectedStage1Option.id,
+          stageSelections,
+          name: product.name,
+          price,
+          imageUrl: product.images[0]?.url ?? null,
+          shippingCost: product.shippingCost ?? null,
+        },
+        1
+      );
 
       // Meta Pixel: AddToCart (multi-stage)
-      const packsValue = pendingPacks.reduce((sum, p) => sum + (p.priceOverride ?? product.price), 0);
       trackShoppingEvent(
         'AddToCart',
-        packsValue,
-        [{ id: product.id, quantity: pendingPacks.length, item_price: packsValue / pendingPacks.length }],
+        price,
+        [{ id: product.id, quantity: 1, item_price: price }],
         { content_name: product.name, content_category: product.category.name }
       );
 
-      setPendingPacks([]);
-      setSelectedStage1Option(null);
-      toast.success(`${pendingPacks.length} pack${pendingPacks.length > 1 ? 's' : ''} added to cart!`);
+      // Keep the pack chosen so another one is a few taps away.
+      setCharacterQuantities({});
+      toast.success(`${selectedStage1Option.label} added to cart!`, {
+        description: 'Choose more characters to add another pack.',
+      });
     } else {
       addItem(
         {
@@ -217,36 +234,18 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
         )}
       </div>
 
-      {hasMultiStage && selectedStage1Option && (
-        <div className="mb-4 flex items-center gap-3 rounded-[12px] border border-brand-indigo/20 bg-brand-indigo/5 px-4 py-3">
-          <div className="flex-1 min-w-0">
-            <p className="text-[0.72rem] font-semibold uppercase tracking-[0.06em] text-brand-indigo/60">
-              Selected Pack
-            </p>
-            <p className="text-[0.92rem] font-bold text-brand-indigo">
-              {selectedStage1Option.label}
-              {selectedStage1Option.priceOverride != null && (
-                <span className="ml-2 text-[0.84rem] font-normal text-brand-ink-soft">
-                  · {formatPrice(selectedStage1Option.priceOverride)}
-                </span>
-              )}
-            </p>
-          </div>
-          <span className="shrink-0 rounded-full bg-brand-indigo/10 px-2.5 py-1 text-[0.72rem] font-semibold text-brand-indigo">
-            {selectedStage1Option.selectCount ?? 1} character{(selectedStage1Option.selectCount ?? 1) > 1 ? 's' : ''}
-          </span>
-        </div>
-      )}
-
-      {hasMultiStage && product.variantStages ? (
+      {hasMultiStage ? (
         <div className="mb-5">
           <MultiStageSelector
-            stages={product.variantStages as VariantStage[]}
-            onAddPack={(pack) => setPendingPacks((prev) => [...prev, pack])}
-            onRemovePack={(index) =>
-              setPendingPacks((prev) => prev.filter((_, i) => i !== index))
-            }
-            onStage1Select={(option) => setSelectedStage1Option(option)}
+            stages={stages}
+            packId={packId}
+            quantities={characterQuantities}
+            onPackChange={(id) => {
+              const next = packs?.options.find((o) => o.id === id);
+              setPackId(id);
+              setCharacterQuantities((q) => quantitiesForPack(q, packSize(next)));
+            }}
+            onQuantitiesChange={setCharacterQuantities}
           />
         </div>
       ) : hasVariants ? (
@@ -291,21 +290,42 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
         />
       )}
 
-      <button
-        onClick={withCard ? () => setCardOpen(true) : handleAddToCart}
-        disabled={!canAddToCart}
-        className="mb-3 w-full rounded-[14px] bg-brand-indigo py-4 text-[1rem] font-bold text-white transition-colors hover:bg-brand-indigo-soft disabled:cursor-not-allowed disabled:opacity-50"
+      {/* On phones the character grid is long, so a pack's button stays pinned to the bottom. */}
+      <div
+        className={
+          hasMultiStage
+            ? 'sticky bottom-0 z-30 -mx-4 mb-3 border-t border-brand-line bg-brand-paper/95 py-3 pl-4 pr-[84px] backdrop-blur lg:mx-0 lg:px-0'
+            : 'mb-3'
+        }
       >
-        {isOutOfStock
-          ? '✕ Out of Stock'
-          : hasMultiStage && pendingPacks.length === 0
-            ? 'Select your pack to continue'
-            : hasMultiStage
-              ? `🛒 Add ${pendingPacks.length} pack${pendingPacks.length > 1 ? 's' : ''} to Cart`
+        <button
+          onClick={
+            choosingCharacters
+              ? () => document.getElementById('pack-characters')?.scrollIntoView({ behavior: 'smooth' })
               : withCard
-                ? 'Add card details & continue'
-                : '🛒 Add to Cart'}
-      </button>
+                ? () => setCardOpen(true)
+                : handleAddToCart
+          }
+          disabled={!canAddToCart && !choosingCharacters}
+          className={`w-full rounded-[14px] py-4 text-[1rem] font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+            choosingCharacters
+              ? 'border-2 border-brand-indigo bg-white text-brand-indigo hover:bg-brand-indigo/5'
+              : 'bg-brand-indigo text-white hover:bg-brand-indigo-soft'
+          }`}
+        >
+          {isOutOfStock
+            ? '✕ Out of Stock'
+            : hasMultiStage && !packReady
+              ? charactersLeft === charactersNeeded
+                ? `Choose ${charactersNeeded === 1 ? 'a character' : `${charactersNeeded} characters`} ↓`
+                : `Pick ${charactersLeft} more character${charactersLeft > 1 ? 's' : ''} ↓`
+              : hasMultiStage
+                ? `🛒 Add to cart · ${formatPrice(activePrice)}`
+                : withCard
+                  ? 'Add card details & continue'
+                  : '🛒 Add to Cart'}
+        </button>
+      </div>
       {isPersonalizable && (
         <GiftWhatsAppLink
           productName={product.name}
