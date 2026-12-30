@@ -57,26 +57,23 @@ const product: Product = {
   ],
 } as unknown as Product;
 
-const mainButton = () => screen.getByRole('button', { name: /choose a character|pick \d|add to cart|choose \d/i });
+const mainButton = () => screen.getByRole('button', { name: /add to cart/i });
 
 beforeEach(() => addItem.mockClear());
 
 describe('ProductDetailClient, multi-stage packs', () => {
-  it('opens with the first pack chosen and its characters showing', () => {
+  it('opens ready to buy: first pack and first character chosen', () => {
     render(<ProductDetailClient product={product} />);
     expect(screen.getByRole('radio', { name: /1 Character Kit/ })).toHaveAttribute('aria-checked', 'true');
-    expect(screen.getByRole('button', { name: 'Choose Lion' })).toBeInTheDocument();
-    expect(mainButton()).toHaveTextContent('Choose a character ↓');
-    expect(mainButton()).toBeEnabled(); // takes the shopper to the characters
-    fireEvent.click(mainButton());
-    expect(addItem).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Choose Lion' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText('✔ Chosen')).toBeInTheDocument();
+    expect(mainButton()).toHaveTextContent('Add to cart · Rs. 800');
+    expect(mainButton()).toBeEnabled();
   });
 
-  it('adds a one-character pack with a single tap and one button', () => {
+  it('swaps the character with a tap and adds the pack with one button', () => {
     render(<ProductDetailClient product={product} />);
     fireEvent.click(screen.getByRole('button', { name: 'Choose Owl' }));
-    expect(mainButton()).toHaveTextContent('Add to cart · Rs. 800');
-
     fireEvent.click(mainButton());
 
     expect(addItem).toHaveBeenCalledWith(
@@ -88,18 +85,24 @@ describe('ProductDetailClient, multi-stage packs', () => {
       }),
       1
     );
-    expect(mainButton()).toHaveTextContent('Choose a character'); // ready for another pack
+    // Cleared after adding, so the same pack is not added again by accident.
+    expect(mainButton()).toBeDisabled();
+    expect(screen.getByText('Choose 1 more character to add this pack')).toBeInTheDocument();
   });
 
-  it('switches packs in one tap and counts down the characters left', () => {
+  it('shows progress above the characters and waits until a bigger pack is full', () => {
     render(<ProductDetailClient product={product} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Choose Lion' }));
     fireEvent.click(screen.getByRole('radio', { name: /3 Character Kit/ }));
 
-    expect(mainButton()).toHaveTextContent('Pick 2 more characters'); // Lion kept
-    fireEvent.click(screen.getByRole('button', { name: 'Add one Owl' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Add one Owl' }));
+    expect(screen.getByText('1 of 3 chosen')).toBeInTheDocument(); // Lion kept
+    expect(screen.getByText('Choose 2 more characters to add this pack')).toBeInTheDocument();
     expect(mainButton()).toHaveTextContent('Add to cart · Rs. 2,100');
+    expect(mainButton()).toBeDisabled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add one Owl' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add one Owl' }));
+    expect(screen.getByText('✔ All 3 chosen')).toBeInTheDocument();
+    expect(mainButton()).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Add one Lion' })).toBeDisabled(); // pack is full
   });
 });

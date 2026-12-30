@@ -101,20 +101,40 @@ export function MultiStageSelector({ stages, packId, quantities, onPackChange, o
       </div>
 
       {pack && (
-        <div id="pack-characters" className="scroll-mt-24">
+        <div>
           <div className="mb-1 flex items-center justify-between gap-2">
-            <p className="text-[0.84rem] font-semibold text-brand-ink">{characters.label}</p>
+            <p className="text-[0.84rem] font-semibold text-brand-ink">
+              {size === 1 ? 'Choose your character' : `Choose ${size} characters`}
+            </p>
             <span
               aria-live="polite"
-              className={`text-[0.78rem] font-semibold ${remaining === 0 ? 'text-brand-olive' : 'text-brand-indigo'}`}
+              className={[
+                'shrink-0 rounded-full px-2.5 py-1 text-[0.74rem] font-bold',
+                remaining === 0 ? 'bg-brand-olive/15 text-brand-olive' : 'bg-brand-indigo/10 text-brand-indigo',
+              ].join(' ')}
             >
-              {remaining === 0 ? '✔ Pack complete' : `${chosen}/${size} chosen`}
+              {remaining === 0
+                ? size === 1
+                  ? '✔ Chosen'
+                  : `✔ All ${size} chosen`
+                : `${chosen} of ${size} chosen`}
             </span>
           </div>
+          {size > 1 && (
+            <div
+              aria-hidden="true"
+              className="mb-2 h-1.5 overflow-hidden rounded-full bg-brand-line"
+            >
+              <div
+                className={`h-full rounded-full transition-all ${remaining === 0 ? 'bg-brand-olive' : 'bg-brand-indigo'}`}
+                style={{ width: `${Math.round((chosen / size) * 100)}%` }}
+              />
+            </div>
+          )}
           <p className="mb-3 text-[0.76rem] text-brand-ink-soft">
             {size === 1
-              ? 'Tap a character to choose it.'
-              : `Choose ${size} characters. You can pick the same one more than once.`}
+              ? 'Tap a character to swap.'
+              : 'Use + and − to choose. You can pick the same character more than once.'}
           </p>
 
           <div className="grid grid-cols-2 gap-2">
@@ -157,7 +177,7 @@ export function MultiStageSelector({ stages, packId, quantities, onPackChange, o
                       <span className="flex h-full w-full items-center justify-center text-[1.4rem]">🎨</span>
                     )}
                     {qty > 0 && (
-                      <span className="absolute inset-0 flex items-center justify-center bg-brand-sky-deep/70 text-[1.1rem] font-bold text-white">
+                      <span className="absolute right-0.5 top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-brand-sky-deep px-1 text-[0.68rem] font-bold text-white shadow">
                         {size === 1 ? '✔' : `×${qty}`}
                       </span>
                     )}

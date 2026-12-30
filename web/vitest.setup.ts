@@ -15,6 +15,3 @@ vi.mock('next/navigation', () => ({
   redirect: vi.fn(),
   notFound: vi.fn(),
 }));
-
-// jsdom has no layout, so give elements a no-op scrollIntoView.
-Element.prototype.scrollIntoView = vi.fn();
