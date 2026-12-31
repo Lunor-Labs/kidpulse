@@ -55,6 +55,8 @@ export interface ShopPromise {
   text: string;
   /** Shorter line for the product page sidebar. */
   short: string;
+  /** The delivery promise: pages show the free-delivery threshold from Settings in its place. */
+  isDelivery?: boolean;
   href: string | null;
   icon: React.ReactNode;
   /** Background and icon colour of the round badge. */
@@ -66,7 +68,8 @@ export const SHOP_PROMISES: ShopPromise[] = [
   {
     title: 'Islandwide delivery',
     text: 'To your door, anywhere in Sri Lanka',
-    short: 'Free over Rs. 5,000',
+    short: 'Free delivery on bigger orders',
+    isDelivery: true,
     href: '/shipping',
     icon: <TruckIcon />,
     tint: 'bg-brand-gold/15 text-[#b07f00]',

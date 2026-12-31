@@ -51,6 +51,42 @@ function buildProductListQuery(filters: ProductListFilters): string {
   return qs ? `?${qs}` : '';
 }
 
+export interface DeliverySettings {
+  defaultShippingCost: number;
+  freeShippingThreshold: number;
+}
+
+/** The free-delivery threshold checkout uses, if the API cannot say. */
+const FALLBACK_DELIVERY: DeliverySettings = { defaultShippingCost: 350, freeShippingThreshold: 5000 };
+
+/**
+ * Delivery settings from admin Settings, for the free-delivery lines on every
+ * page. Cached for 5 minutes like the header's categories, so pages stay cached.
+ */
+export async function getDeliverySettings(): Promise<DeliverySettings> {
+  try {
+    return await apiGet<DeliverySettings>('/api/v1/delivery', 300);
+  } catch {
+    return FALLBACK_DELIVERY;
+  }
+}
+
+/**
+ * The free-delivery line, worded for where it appears:
+ * long "Free delivery on orders over Rs. 5,000", medium "Free delivery over Rs. 5,000",
+ * short "Free over Rs. 5,000". A zero threshold means every order is free.
+ */
+export function freeDeliveryText(
+  settings: DeliverySettings,
+  style: 'long' | 'medium' | 'short' = 'long'
+): string {
+  const from = settings.freeShippingThreshold;
+  if (from <= 0) return style === 'short' ? 'Free on every order' : 'Free delivery on every order';
+  const amount = `Rs. ${from.toLocaleString('en-LK')}`;
+  if (style === 'short') return `Free over ${amount}`;
+  return style === 'medium' ? `Free delivery over ${amount}` : `Free delivery on orders over ${amount}`;
+}
+
 // ✅ all content fetches use no-store so admin changes appear immediately
 /** Categories for the header on every page: cached for 5 minutes, unlike getCategories. */
 export function getNavCategories(): Promise<Category[]> {

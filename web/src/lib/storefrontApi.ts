@@ -9,6 +9,7 @@ import type {
   CourierTracking,
   Order,
   PayHereStartFields,
+  Product,
 } from '@/types/catalog';
 import type { StageSelection } from '@/stores/cartStore';
 
@@ -46,6 +47,9 @@ export const storefrontApi = {
     },
     token: string | null
   ) => apiClient.post<CartPreviewResult>('/api/v1/checkout/preview', body, token),
+
+  /** Products to suggest beside the cart; the list is small, so one page holds it. */
+  listProducts: () => apiClient.get<Product[]>('/api/v1/products?limit=50', null),
 
   listOrders: (token: string | null) =>
     apiClient.get<Order[]>('/api/v1/account/orders', token),
