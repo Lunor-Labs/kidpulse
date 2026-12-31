@@ -3,7 +3,6 @@ import { OrderService } from '../services/OrderService';
 import { PromotionsService } from '../services/PromotionsService';
 import { courierTrackingService } from '../services/CourierTrackingService';
 import { AppError } from '../lib/AppError';
-import { prisma } from '../lib/prisma';
 import type { CheckoutInput, CartPreviewInput } from '../types/accountSchemas';
 
 export class OrderController {
@@ -52,64 +51,14 @@ export class OrderController {
   preview = async (req: Request, res: Response, next: NextFunction) => {
     try {
       const body = res.locals.body as CartPreviewInput;
-
-      const products = await prisma.product.findMany({
-        where: {
-          id: { in: body.items.map((i) => i.productId) },
-          deletedAt: null,
-          isActive: true,
-        },
-        select: { id: true, categoryId: true, price: true, shippingCost: true },
-      });
-      const byId = new Map(products.map((p) => [p.id, p]));
-
-      const adminSettings = await prisma.adminSettings.findUnique({
-        where: { id: 'singleton' },
-        select: { defaultShippingCost: true, freeShippingThreshold: true },
-      });
-      const defaultShippingCost = Number(adminSettings?.defaultShippingCost ?? 350);
-      const freeShippingThreshold = Number(adminSettings?.freeShippingThreshold ?? 5000);
-
-      const lines = body.items.map((item) => {
-        const product = byId.get(item.productId);
-        if (!product) return null;
-        const price = Number(product.price);
-        const quantity = item.quantity;
-        return {
-          productId: product.id,
-          categoryId: product.categoryId,
-          price,
-          quantity,
-          lineTotal: Math.round(price * quantity * 100) / 100,
-        };
-      }).filter(Boolean) as Array<{
-        productId: string;
-        categoryId: string;
-        price: number;
-        quantity: number;
-        lineTotal: number;
-      }>;
-
-      const pricing = await this.promotionsService.applyToCart(
-        req.user?.id ?? null,
-        lines,
-        body.couponCode ?? null
-      );
-
-      const subtotalAfterDiscount = Math.max(0, pricing.subtotal - pricing.totalDiscount);
-      const productShippingCosts = lines
-        .map((l) => byId.get(l.productId)?.shippingCost)
-        .filter((c): c is NonNullable<typeof c> => c !== null && c !== undefined)
-        .map(Number);
-      const shippingRate =
-        productShippingCosts.length > 0 ? Math.max(...productShippingCosts) : defaultShippingCost;
-      const shippingAmount = subtotalAfterDiscount >= freeShippingThreshold ? 0 : shippingRate;
-
+      // Priced exactly like the order itself, packs and options included.
+      const quote = await this.orderService.quote(req.user?.id ?? null, body.items, body.couponCode);
+      const { pricing } = quote;
       res.json({
         data: {
           subtotal: pricing.subtotal,
-          shippingAmount,
-          freeShippingThreshold,
+          shippingAmount: quote.shippingAmount,
+          freeShippingThreshold: quote.freeShippingThreshold,
           autoDiscountAmount: pricing.autoDiscountAmount,
           quantityDiscountAmount: pricing.quantityDiscountAmount,
           spendThresholdDiscountAmount: pricing.spendThresholdDiscountAmount,

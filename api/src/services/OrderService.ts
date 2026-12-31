@@ -37,55 +37,12 @@ export class OrderService {
     metaContext: MetaBrowserContext = {}
   ): Promise<CheckoutResultDto> {
     const shipping = await this.resolveShipping(user, input);
-    const priced = await this.priceItems(input.items);
-    assertGiftCardRules(priced.items, input.paymentMethod);
-
-    const adminSettings = await prisma.adminSettings.findUnique({
-      where: { id: 'singleton' },
-      select: { defaultShippingCost: true, freeShippingThreshold: true },
-    });
-    const DEFAULT_SHIPPING = Number(adminSettings?.defaultShippingCost ?? 350);
-    const FREE_THRESHOLD = Number(adminSettings?.freeShippingThreshold ?? 5000);
-
-    const groupedForPromotions = new Map<string, { productId: string; categoryId: string; price: number; quantity: number; lineTotal: number }>();
-    for (const item of priced.items) {
-      const existing = groupedForPromotions.get(item.productId);
-      if (existing) {
-        existing.quantity += item.quantity;
-        existing.lineTotal = Math.round((existing.lineTotal + item.lineTotal) * 100) / 100;
-      } else {
-        groupedForPromotions.set(item.productId, {
-          productId: item.productId,
-          categoryId: item.categoryId,
-          price: item.price,
-          quantity: item.quantity,
-          lineTotal: item.lineTotal,
-        });
-      }
-    }
-
-    const pricing = await this.promotions.applyToCart(
+    const { priced, pricing, itemDiscountAmount, discountAmount, shippingAmount, total } = await this.quote(
       user?.id ?? null,
-      [...groupedForPromotions.values()],
-      input.couponCode ?? null
+      input.items,
+      input.couponCode
     );
-    const itemDiscountAmount = pricing.autoDiscountAmount + pricing.quantityDiscountAmount;
-    const discountAmount = pricing.totalDiscount;
-    const subtotalAfterDiscount = Math.max(0, priced.subtotal - discountAmount);
-
-    let shippingAmount: number;
-    if (subtotalAfterDiscount >= FREE_THRESHOLD) {
-      shippingAmount = 0;
-    } else {
-      const productShippingCosts = priced.items
-        .map((i) => i.shippingCost)
-        .filter((c): c is number => c !== null && c !== undefined);
-      shippingAmount = productShippingCosts.length > 0
-        ? Math.max(...productShippingCosts)
-        : DEFAULT_SHIPPING;
-    }
-
-    const total = subtotalAfterDiscount + shippingAmount;
+    assertGiftCardRules(priced.items, input.paymentMethod);
 
     let effectiveUser = user;
     let createdAccount = false;
@@ -204,6 +161,74 @@ export class OrderService {
       logger.error({ error, userId: effectiveUser?.id }, 'Order creation failed');
       throw new AppError('Unable to place order', 500);
     }
+  }
+
+  /**
+   * Prices a cart exactly as an order is priced: catalogue prices (pack,
+   * option or product), promotions and coupon, then delivery, which is free
+   * once the discounted subtotal reaches the threshold in Settings. Checkout
+   * and the checkout page's preview both use it, so the page shows what is charged.
+   */
+  async quote(userId: string | null, items: CheckoutInput['items'], couponCode?: string | null) {
+    const priced = await this.priceItems(items);
+
+    const adminSettings = await prisma.adminSettings.findUnique({
+      where: { id: 'singleton' },
+      select: { defaultShippingCost: true, freeShippingThreshold: true },
+    });
+    const DEFAULT_SHIPPING = Number(adminSettings?.defaultShippingCost ?? 350);
+    const FREE_THRESHOLD = Number(adminSettings?.freeShippingThreshold ?? 5000);
+
+    const groupedForPromotions = new Map<string, { productId: string; categoryId: string; price: number; quantity: number; lineTotal: number }>();
+    for (const item of priced.items) {
+      const existing = groupedForPromotions.get(item.productId);
+      if (existing) {
+        existing.quantity += item.quantity;
+        existing.lineTotal = Math.round((existing.lineTotal + item.lineTotal) * 100) / 100;
+      } else {
+        groupedForPromotions.set(item.productId, {
+          productId: item.productId,
+          categoryId: item.categoryId,
+          price: item.price,
+          quantity: item.quantity,
+          lineTotal: item.lineTotal,
+        });
+      }
+    }
+
+    const pricing = await this.promotions.applyToCart(
+      userId,
+      [...groupedForPromotions.values()],
+      couponCode ?? null
+    );
+    const itemDiscountAmount = pricing.autoDiscountAmount + pricing.quantityDiscountAmount;
+    const discountAmount = pricing.totalDiscount;
+    const subtotalAfterDiscount = Math.max(0, priced.subtotal - discountAmount);
+
+    let shippingAmount: number;
+    if (subtotalAfterDiscount >= FREE_THRESHOLD) {
+      shippingAmount = 0;
+    } else {
+      const productShippingCosts = priced.items
+        .map((i) => i.shippingCost)
+        .filter((c): c is number => c !== null && c !== undefined);
+      shippingAmount = productShippingCosts.length > 0
+        ? Math.max(...productShippingCosts)
+        : DEFAULT_SHIPPING;
+    }
+
+    const total = subtotalAfterDiscount + shippingAmount;
+
+    return {
+      priced,
+      pricing,
+      itemDiscountAmount,
+      discountAmount,
+      subtotalAfterDiscount,
+      shippingAmount,
+      freeShippingThreshold: FREE_THRESHOLD,
+      total,
+    };
   }
 
   async listForUser(user: AuthUser): Promise<OrderDto[]> {

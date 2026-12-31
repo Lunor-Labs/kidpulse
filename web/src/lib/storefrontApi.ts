@@ -10,6 +10,7 @@ import type {
   Order,
   PayHereStartFields,
 } from '@/types/catalog';
+import type { StageSelection } from '@/stores/cartStore';
 
 export interface CartPreviewResult {
   subtotal: number;
@@ -31,8 +32,18 @@ export const storefrontApi = {
   validateCoupon: (body: { code: string; subtotal: number }, token?: string | null) =>
     apiClient.post<CouponValidation>('/api/v1/checkout/validate-coupon', body, token),
 
+  /** Prices the cart exactly as the order will be, so send each line as the cart holds it. */
   previewCart: (
-    body: { items: Array<{ productId: string; variantId?: string | null; quantity: number }>; couponCode?: string | null },
+    body: {
+      items: Array<{
+        productId: string;
+        variantId?: string | null;
+        stage1OptionId?: string | null;
+        stageSelections?: StageSelection[] | null;
+        quantity: number;
+      }>;
+      couponCode?: string | null;
+    },
     token: string | null
   ) => apiClient.post<CartPreviewResult>('/api/v1/checkout/preview', body, token),
 
