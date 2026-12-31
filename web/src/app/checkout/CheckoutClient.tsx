@@ -139,6 +139,17 @@ export function CheckoutClient() {
   const total = subtotalAfterDiscount + (shippingAmount ?? 0);
 
   const emailInvalid = !!shipping.email && !EMAIL_RE.test(shipping.email);
+
+  // A guest's email, once they stop typing it: a once-per-customer coupon is
+  // checked against the account that email already has.
+  const [guestEmail, setGuestEmail] = useState<string | null>(null);
+  useEffect(() => {
+    const email = shipping.email.trim();
+    const next = !token && EMAIL_RE.test(email) ? email : null;
+    const timer = setTimeout(() => setGuestEmail(next), 600);
+    return () => clearTimeout(timer);
+  }, [shipping.email, token]);
+  const couponEmail = coupon ? guestEmail : null;
   const phoneInvalid = !!shipping.phone && !PHONE_RE.test(shipping.phone);
 
   // Meta Pixel: InitiateCheckout — fires once on mount when cart has items
@@ -156,6 +167,7 @@ export function CheckoutClient() {
         {
           items: previewLines(items),
           couponCode: coupon?.code ?? null,
+          email: couponEmail,
         },
         token
       )
@@ -182,7 +194,7 @@ export function CheckoutClient() {
         }
       })
       .finally(() => setPreviewLoading(false));
-  }, [items, token, coupon?.code]);
+  }, [items, token, coupon?.code, couponEmail]);
 
   useEffect(() => {
     if (!hydrated || !token) return;
@@ -232,7 +244,11 @@ export function CheckoutClient() {
       return;
     }
     try {
-      const result = await storefrontApi.validateCoupon({ code, subtotal }, token);
+      const email = shipping.email.trim();
+      const result = await storefrontApi.validateCoupon(
+        { code, subtotal, email: !token && EMAIL_RE.test(email) ? email : null },
+        token
+      );
       setCoupon(result);
       toast.success(`Coupon applied: −${formatLKR(result.discountAmount)}`);
     } catch (err) {

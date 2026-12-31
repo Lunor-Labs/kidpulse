@@ -503,7 +503,7 @@ export class OrderService {
   }
 
   /** The account an email already belongs to, if any: the one a guest order is filed under. */
-  private async accountIdForEmail(email: string): Promise<string | null> {
+  async accountIdForEmail(email: string): Promise<string | null> {
     const existing = await prisma.userProfile.findUnique({
       where: { email: email.toLowerCase() },
       select: { id: true },
