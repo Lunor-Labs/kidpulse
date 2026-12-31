@@ -152,9 +152,12 @@ export function CheckoutClient() {
     storefrontApi
       .previewCart(
         {
+          // The pack and characters decide a kit's price, and so the delivery fee.
           items: items.map((i) => ({
             productId: i.productId,
             variantId: i.variantId ?? null,
+            stage1OptionId: i.stage1OptionId ?? null,
+            stageSelections: i.stageSelections ?? null,
             quantity: i.quantity,
           })),
           couponCode: coupon?.code ?? null,
@@ -178,6 +181,9 @@ export function CheckoutClient() {
         if (coupon) {
           setCoupon(null);
           setCouponError(err instanceof Error ? err.message : 'This coupon no longer applies');
+        } else {
+          // e.g. an item sold out since it went in the cart: say so before Place order.
+          setError(err instanceof Error ? err.message : 'Unable to price your cart');
         }
       })
       .finally(() => setPreviewLoading(false));
