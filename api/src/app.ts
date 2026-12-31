@@ -9,6 +9,7 @@ import { accountRouter } from './routes/account';
 import { adminRouter } from './routes/admin';
 import { bannerRouter } from './routes/banners';
 import { categoryRouter } from './routes/categories';
+import { deliveryRouter } from './routes/delivery';
 import { checkoutRouter } from './routes/checkout';
 import { metaRouter } from './routes/meta';
 import { momentsRouter } from './routes/moments';
@@ -84,6 +85,7 @@ app.use(
   authRouter
 );
 app.use('/api/v1/categories', categoryRouter);
+app.use('/api/v1/delivery', deliveryRouter);
 app.use('/api/v1/products', productRouter);
 app.use('/api/v1/banners', bannerRouter);
 app.use('/api/v1/product-banners', productBannerRouter);

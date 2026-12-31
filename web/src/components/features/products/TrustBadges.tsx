@@ -1,11 +1,14 @@
 import Link from 'next/link';
 import { SHOP_PROMISES } from '@/components/features/promises/shopPromises';
+import { freeDeliveryText, getDeliverySettings } from '@/lib/api';
 
 /** Delivery, payment, returns and support, beside each product; same icons as the home page. */
-export function TrustBadges() {
+export async function TrustBadges() {
+  const delivery = await getDeliverySettings();
   return (
     <ul className="divide-y divide-brand-line overflow-hidden rounded-[18px] border border-brand-line bg-white shadow-[0_6px_24px_rgba(27,11,128,0.05)]">
-      {SHOP_PROMISES.map(({ title, short, href, icon, tint }) => {
+      {SHOP_PROMISES.map(({ title, short: shortText, isDelivery, href, icon, tint }) => {
+        const short = isDelivery ? freeDeliveryText(delivery, 'short') : shortText;
         const body = (
           <>
             <span

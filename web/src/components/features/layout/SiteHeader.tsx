@@ -4,13 +4,14 @@ import Image from 'next/image';
 import { CartButton } from '@/components/features/cart/CartButton';
 import { SearchBar } from '@/components/features/search/SearchBar';
 import { getShopLinks } from '@/config/shopLinks';
+import { freeDeliveryText, getDeliverySettings } from '@/lib/api';
 import { HeaderAccountMenu } from './HeaderAccountMenu';
 import { MobileMenu, MobileSearch } from './MobileHeader';
 import { PrimaryNav } from './PrimaryNav';
 import { WishlistLink } from './WishlistLink';
 
 export async function SiteHeader() {
-  const shopLinks = await getShopLinks();
+  const [shopLinks, delivery] = await Promise.all([getShopLinks(), getDeliverySettings()]);
 
   return (
     <header className="sticky top-0 z-40 bg-brand-indigo shadow-[0_2px_16px] shadow-brand-indigo/18">
@@ -55,7 +56,7 @@ export async function SiteHeader() {
           <PrimaryNav shopLinks={shopLinks} />
         </Suspense>
         <div className="flex shrink-0 items-center gap-4 whitespace-nowrap text-[0.78rem] text-white/70">
-          <span>🚚 Free delivery over Rs. 5,000</span>
+          <span>🚚 {freeDeliveryText(delivery, 'medium')}</span>
           <Link href="/track-order" className="transition-colors hover:text-white">
             Track order
           </Link>
