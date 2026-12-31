@@ -2,9 +2,13 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
-import { useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
+import { FreeDeliveryNudge } from '@/components/features/cart/FreeDeliveryNudge';
 import { GiftCardSummary } from '@/components/features/gift-cards/GiftCardSummary';
+import { previewLines } from '@/lib/freeDelivery';
 import { GIFT_CARD_MIN_GIFTS } from '@/lib/giftCard';
+import { storefrontApi, type CartPreviewResult } from '@/lib/storefrontApi';
+import { useAuthStore } from '@/stores/authStore';
 import { selectItemCount, useCartStore } from '@/stores/cartStore';
 
 function useHasHydrated(): boolean {
@@ -26,7 +30,29 @@ export function CartPageClient() {
   const updateQuantity = useCartStore((s) => s.updateQuantity);
   const removeItem = useCartStore((s) => s.removeItem);
 
+  const token = useAuthStore((s) => s.accessToken);
+
   const subtotal = items.reduce((sum, i) => sum + i.price * i.quantity, 0);
+
+  // Same pricing as checkout and the order, so the delivery fee shown here is real.
+  const [preview, setPreview] = useState<CartPreviewResult | null>(null);
+  useEffect(() => {
+    if (items.length === 0) return;
+    let ignore = false;
+    storefrontApi
+      .previewCart({ items: previewLines(items) }, token)
+      .then((result) => {
+        if (!ignore) setPreview(result);
+      })
+      .catch(() => {
+        if (!ignore) setPreview(null); // checkout shows the reason
+      });
+    return () => {
+      ignore = true;
+    };
+  }, [items, token]);
+  const discount = preview?.totalDiscount ?? 0;
+  const subtotalAfterDiscount = Math.max(0, subtotal - discount);
 
   if (!mounted) {
     return (
@@ -143,11 +169,39 @@ export function CartPageClient() {
               <dt className="text-brand-ink-soft">Subtotal</dt>
               <dd className="font-semibold text-brand-ink">{formatLKR(subtotal)}</dd>
             </div>
+            {discount > 0 && (
+              <div className="flex justify-between text-brand-olive">
+                <dt>Discounts</dt>
+                <dd>−{formatLKR(discount)}</dd>
+              </div>
+            )}
             <div className="flex justify-between">
-              <dt className="text-brand-ink-soft">Shipping</dt>
-              <dd className="text-brand-ink-soft">Calculated at checkout</dd>
+              <dt className="text-brand-ink-soft">Delivery</dt>
+              <dd className={preview?.shippingAmount === 0 ? 'font-semibold text-brand-olive' : 'text-brand-ink'}>
+                {preview === null
+                  ? 'Calculated at checkout'
+                  : preview.shippingAmount === 0
+                    ? 'Free'
+                    : formatLKR(preview.shippingAmount)}
+              </dd>
             </div>
+            {preview && (
+              <div className="flex justify-between border-t border-brand-line pt-2 font-bold text-brand-ink">
+                <dt>Estimated total</dt>
+                <dd>{formatLKR(subtotalAfterDiscount + preview.shippingAmount)}</dd>
+              </div>
+            )}
           </dl>
+          {preview && (
+            <div className="mb-4">
+              <FreeDeliveryNudge
+                subtotalAfterDiscount={subtotalAfterDiscount}
+                threshold={preview.freeShippingThreshold}
+                shippingAmount={preview.shippingAmount}
+                suggestions
+              />
+            </div>
+          )}
           <Link
             href="/checkout"
             className="block w-full rounded-full bg-brand-indigo px-5 py-3 text-center text-[0.95rem] font-bold text-white hover:bg-brand-indigo/90"

@@ -5,7 +5,9 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { toast } from 'sonner';
+import { FreeDeliveryNudge } from '@/components/features/cart/FreeDeliveryNudge';
 import { apiClient } from '@/lib/apiClient';
+import { previewLines } from '@/lib/freeDelivery';
 import { submitPayHereForm } from '@/lib/payhere';
 import { eventLine } from '@/lib/giftCardDesigns';
 import { storefrontApi } from '@/lib/storefrontApi';
@@ -152,14 +154,7 @@ export function CheckoutClient() {
     storefrontApi
       .previewCart(
         {
-          // The pack and characters decide a kit's price, and so the delivery fee.
-          items: items.map((i) => ({
-            productId: i.productId,
-            variantId: i.variantId ?? null,
-            stage1OptionId: i.stage1OptionId ?? null,
-            stageSelections: i.stageSelections ?? null,
-            quantity: i.quantity,
-          })),
+          items: previewLines(items),
           couponCode: coupon?.code ?? null,
         },
         token
@@ -748,12 +743,6 @@ export function CheckoutClient() {
                 )}
               </dd>
             </div>
-            {shippingAmount !== null && shippingAmount > 0 && freeThreshold !== null && subtotalAfterDiscount < freeThreshold && (
-              <div className="text-[0.76rem] text-brand-ink-soft">
-                Add {formatLKR(freeThreshold - subtotalAfterDiscount)} more for free shipping
-              </div>
-            )}
-
             {previewLoading && (
               <div className="text-[0.76rem] text-brand-ink-soft">Calculating discounts…</div>
             )}
@@ -763,6 +752,15 @@ export function CheckoutClient() {
               <dd>{formatLKR(total)}</dd>
             </div>
           </dl>
+
+          <div className="mb-4">
+            <FreeDeliveryNudge
+              subtotalAfterDiscount={subtotalAfterDiscount}
+              threshold={freeThreshold}
+              shippingAmount={shippingAmount}
+              suggestions
+            />
+          </div>
 
           {error && (
             <p className="mb-3 rounded-[10px] border border-brand-berry/30 bg-brand-berry/5 px-3 py-2 text-[0.82rem] text-brand-berry">
