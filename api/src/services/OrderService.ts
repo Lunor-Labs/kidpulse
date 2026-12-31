@@ -37,8 +37,12 @@ export class OrderService {
     metaContext: MetaBrowserContext = {}
   ): Promise<CheckoutResultDto> {
     const shipping = await this.resolveShipping(user, input);
+    // A guest's coupon counts against the account their email already has, so
+    // checking out without logging in cannot reuse a once-per-customer code.
+    const couponUserId =
+      user?.id ?? (input.couponCode ? await this.accountIdForEmail(shipping.email) : null);
     const { priced, pricing, itemDiscountAmount, discountAmount, shippingAmount, total } = await this.quote(
-      user?.id ?? null,
+      couponUserId,
       input.items,
       input.couponCode
     );
@@ -496,6 +500,15 @@ export class OrderService {
         isDefault: existing.length === 0,
       },
     });
+  }
+
+  /** The account an email already belongs to, if any: the one a guest order is filed under. */
+  private async accountIdForEmail(email: string): Promise<string | null> {
+    const existing = await prisma.userProfile.findUnique({
+      where: { email: email.toLowerCase() },
+      select: { id: true },
+    });
+    return existing?.id ?? null;
   }
 
   private async autoProvisionAccount(
