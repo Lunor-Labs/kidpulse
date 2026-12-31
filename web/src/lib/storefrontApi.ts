@@ -29,8 +29,11 @@ export const storefrontApi = {
   placeOrder: (body: CheckoutInput, token: string | null) =>
     apiClient.post<CheckoutResult>('/api/v1/checkout', body, token),
 
-  /** Pass the token so a logged-in customer's own past use of the coupon is checked. */
-  validateCoupon: (body: { code: string; subtotal: number }, token?: string | null) =>
+  /**
+   * Pass the token so a logged-in customer's own past use of the coupon is
+   * checked, or a guest's email so their account's past use is.
+   */
+  validateCoupon: (body: { code: string; subtotal: number; email?: string | null }, token?: string | null) =>
     apiClient.post<CouponValidation>('/api/v1/checkout/validate-coupon', body, token),
 
   /** Prices the cart exactly as the order will be, so send each line as the cart holds it. */
@@ -44,6 +47,8 @@ export const storefrontApi = {
         quantity: number;
       }>;
       couponCode?: string | null;
+      /** A guest's email, so a coupon they already used is refused here. */
+      email?: string | null;
     },
     token: string | null
   ) => apiClient.post<CartPreviewResult>('/api/v1/checkout/preview', body, token),

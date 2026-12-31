@@ -56,14 +56,20 @@ export const cartItemSchema = z.object({
   giftCard: giftCardSchema.nullable().optional(),
 });
 
+/** A guest's checkout email: their past use of a once-per-customer coupon counts. */
+// Not format-checked: an email that matches no account just counts as a new customer.
+const guestEmailSchema = z.string().trim().max(254).nullable().optional();
+
 export const couponValidateSchema = z.object({
   code: z.string().trim().max(40),
   subtotal: z.number().nonnegative().max(10_000_000),
+  email: guestEmailSchema,
 });
 
 export const cartPreviewSchema = z.object({
   items: z.array(cartItemSchema).min(1).max(50),
   couponCode: z.string().trim().max(40).nullable().optional(),
+  email: guestEmailSchema,
 });
 
 export const checkoutSchema = z.object({
@@ -80,4 +86,5 @@ export const checkoutSchema = z.object({
 export type CheckoutInput = z.infer<typeof checkoutSchema>;
 export type CheckoutShippingInput = z.infer<typeof shippingAddressSchema>;
 export type CartPreviewInput = z.infer<typeof cartPreviewSchema>;
+export type CouponValidateInput = z.infer<typeof couponValidateSchema>;
 export type StageSelectionInput = z.infer<typeof stageSelectionSchema>;

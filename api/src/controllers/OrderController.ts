@@ -3,7 +3,7 @@ import { OrderService } from '../services/OrderService';
 import { PromotionsService } from '../services/PromotionsService';
 import { courierTrackingService } from '../services/CourierTrackingService';
 import { AppError } from '../lib/AppError';
-import type { CheckoutInput, CartPreviewInput } from '../types/accountSchemas';
+import type { CheckoutInput, CartPreviewInput, CouponValidateInput } from '../types/accountSchemas';
 
 export class OrderController {
   constructor(
@@ -27,11 +27,20 @@ export class OrderController {
     }
   };
 
+  /**
+   * The customer a coupon is checked for: the logged-in user, or for a guest
+   * the account their checkout email already has, as the order itself does.
+   */
+  private async couponCustomer(req: Request, email?: string | null): Promise<string | null> {
+    if (req.user) return req.user.id;
+    return email ? this.orderService.accountIdForEmail(email) : null;
+  }
+
   validateCoupon = async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const { code, subtotal } = res.locals.body as { code: string; subtotal: number };
+      const { code, subtotal, email } = res.locals.body as CouponValidateInput;
       const result = await this.promotionsService.applyCoupon(
-        req.user?.id ?? null,
+        await this.couponCustomer(req, email),
         code,
         subtotal
       );
@@ -52,7 +61,8 @@ export class OrderController {
     try {
       const body = res.locals.body as CartPreviewInput;
       // Priced exactly like the order itself, packs and options included.
-      const quote = await this.orderService.quote(req.user?.id ?? null, body.items, body.couponCode);
+      const customer = body.couponCode ? await this.couponCustomer(req, body.email) : (req.user?.id ?? null);
+      const quote = await this.orderService.quote(customer, body.items, body.couponCode);
       const { pricing } = quote;
       res.json({
         data: {
